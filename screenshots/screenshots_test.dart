@@ -224,6 +224,29 @@ void main() {
       await _shot(tester, 'insights_$suffix');
     });
 
+    testWidgets('about $suffix', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(_app(dark: dark));
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'More');
+      await _tapText(tester, 'Settings');
+      await tester.scrollUntilVisible(
+        find.text('DESIGNED & BUILT BY'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      // Image decoding is real async work: let it finish before the shot.
+      final context = tester.element(find.text('DESIGNED & BUILT BY'));
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/brand/rahat-signature.webp'),
+          context,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _shot(tester, 'about_$suffix');
+    });
+
     testWidgets('bazar $suffix', (tester) async {
       await _phone(tester);
       await tester.pumpWidget(_app(dark: dark, bazar: _demoBazar));
@@ -236,6 +259,9 @@ void main() {
       await tester.tap(find.textContaining('Bazar list'));
       await tester.pumpAndSettle();
       await _shot(tester, 'bazar_$suffix');
+      await tester.tap(find.byTooltip('Send the list'));
+      await tester.pumpAndSettle();
+      await _shot(tester, 'bazar_share_$suffix');
     });
 
     testWidgets('add expense $suffix', (tester) async {
