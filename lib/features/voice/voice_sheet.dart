@@ -98,7 +98,15 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       _listening = false;
       _error = null;
     });
+    // Gboard's mic only exists while the keyboard is up, so open it, after
+    // this frame (asking during the sheet's own setup is ignored).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openKeyboard());
+  }
+
+  void _openKeyboard() {
+    if (!mounted) return;
     _editFocus.requestFocus();
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
   }
 
   Future<void> _start() async {
@@ -266,8 +274,33 @@ class _VoiceSheetState extends State<_VoiceSheet> {
           ),
           const SizedBox(height: Space.xxl),
           if (_keyboardMode) ...[
-            Icon(Icons.keyboard_voice_rounded, size: 44, color: c.brand),
-            const SizedBox(height: Space.md),
+            // Reopens the keyboard if it was dismissed.
+            Semantics(
+              button: true,
+              label: l10n.voiceOpenKeyboard,
+              child: InkResponse(
+                onTap: _openKeyboard,
+                radius: 44,
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.brand,
+                  ),
+                  child: Icon(
+                    Icons.keyboard_voice_rounded,
+                    size: 34,
+                    color: c.onBrand,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+            TextButton(
+              onPressed: _openKeyboard,
+              child: Text(l10n.voiceOpenKeyboard),
+            ),
             Text(
               l10n.voiceKeyboardTitle,
               textAlign: TextAlign.center,
@@ -316,11 +349,13 @@ class _VoiceSheetState extends State<_VoiceSheet> {
             },
           ),
           const SizedBox(height: Space.sm),
-          Text(
-            _notice ?? widget.hint ?? l10n.voiceHint,
-            textAlign: TextAlign.center,
-            style: AppType.caption.copyWith(color: c.inkSubtle),
-          ),
+          // English examples don't help while typing or dictating Bangla.
+          if (!_keyboardMode)
+            Text(
+              _notice ?? widget.hint ?? l10n.voiceHint,
+              textAlign: TextAlign.center,
+              style: AppType.caption.copyWith(color: c.inkSubtle),
+            ),
           const SizedBox(height: Space.xl),
           Row(
             children: [

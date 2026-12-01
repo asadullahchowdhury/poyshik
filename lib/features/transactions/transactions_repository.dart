@@ -253,6 +253,42 @@ class TransactionsRepository {
 
   /// The account to preselect: the last one used if still active,
   /// otherwise the first active account.
+  /// The account to suggest for a new entry: wherever the last entry in
+  /// [categoryId] went (salary → bank), else the last entry of [type]
+  /// (income usually lands in one place), else [defaultAccountId].
+  /// Archived accounts are skipped. Read from history, so it needs no
+  /// extra setting and survives backups.
+  Future<String?> suggestedAccountId({
+    required TransactionType type,
+    String? categoryId,
+  }) async {
+    Future<String?> lastWhere(Expression<bool> Function() filter) async {
+      final q =
+          _db.select(_db.transactions).join([
+              innerJoin(
+                _db.accounts,
+                _db.accounts.id.equalsExp(_db.transactions.accountId),
+              ),
+            ])
+            ..where(filter() & _db.accounts.isArchived.equals(false))
+            ..orderBy([OrderingTerm.desc(_db.transactions.occurredAt)])
+            ..limit(1);
+      final row = await q.getSingleOrNull();
+      return row?.readTable(_db.transactions).accountId;
+    }
+
+    if (type != TransactionType.transfer && categoryId != null) {
+      final byCategory = await lastWhere(
+        () => _db.transactions.categoryId.equals(categoryId),
+      );
+      if (byCategory != null) return byCategory;
+    }
+    final byType = await lastWhere(
+      () => _db.transactions.type.equalsValue(type),
+    );
+    return byType ?? await defaultAccountId();
+  }
+
   Future<String?> defaultAccountId() async {
     final last = await _settings.get(SettingKeys.lastAccountId);
     final active =

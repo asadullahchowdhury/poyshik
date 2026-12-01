@@ -19,6 +19,13 @@ const _currency = {'taka', 'tk', 'টাকা'};
 const _separators = {'and', 'then', 'also', 'আর', 'এবং', 'ও', 'তারপর'};
 const _bnDigits = '০১২৩৪৫৬৭৮৯';
 
+/// Bullets, tick boxes and numbering at the start of a pasted line:
+/// "☐ Rice", "✓ Eggs", "- Salt", "• Oil", "1. Tea", "২) ডাল".
+final _listMarker = RegExp(r'^\s*(?:[☐☑☒✓✔✅✗✘•●◦▪▫\-–—*·]+|[0-9০-৯]+[.)])\s*');
+
+/// Separators that only appear between parts of a shared line.
+const _ignored = {'—', '–', '-', '·', '•', '|'};
+
 final _numberUnit = RegExp(
   r'^([0-9০-৯]+(?:[.,][0-9০-৯]+)?)(\p{L}*)$',
   unicode: true,
@@ -39,10 +46,24 @@ String _latinDigits(String s) => String.fromCharCodes(
 /// Bangla digits are fine; quantities keep the wording that was used.
 List<BazarEntry> parseBazarItems(String input) {
   final items = <BazarEntry>[];
-  for (final chunk in input.split(RegExp(r'[\n,;।]'))) {
+  // "৳1,250" is one number: drop grouping commas before splitting on commas.
+  final text = input.replaceAllMapped(
+    RegExp(r'([0-9০-৯]),(?=[0-9০-৯]{3}(?![0-9০-৯]))'),
+    (m) => m[1]!,
+  );
+  for (final raw in text.split(RegExp(r'[\n,;।]'))) {
+    // A shared list's header ("Bazar list:", or "🛒 …") is not an item.
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('🛒') || trimmed.endsWith(':')) continue;
+    final chunk = raw
+        .replaceFirst(_listMarker, '')
+        // "(bought)" / "(কেনা হয়েছে)" labels from a shared list.
+        .replaceFirst(RegExp(r'\s*\([^()0-9০-৯]*\)\s*$'), '');
     final tokens = chunk
         .trim()
         .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty && !_ignored.contains(t))
+        .map((t) => t.startsWith('~') ? t.substring(1) : t)
         .where((t) => t.isNotEmpty)
         .toList();
     final name = <String>[];
@@ -131,6 +152,41 @@ String bestBazarText(List<String> heard) {
     }
   }
   return best;
+}
+
+/// The list as plain text to send on WhatsApp, Messenger or SMS:
+///
+///     Bazar list:
+///     • Rice — 5 kg · ৳450
+///     • Eggs — 2 dozen (bought)
+///
+/// Only characters every phone font has (no tick boxes or emoji, which
+/// many show as empty squares). Items to buy come first, in the user's
+/// order; [includeBought] adds the ticked ones, labelled [boughtLabel];
+/// [includePrices] adds prices. Pasting it back gives the same items.
+String formatBazarList(
+  List<BazarItem> items, {
+  required String title,
+  required String boughtLabel,
+  required String Function(Money) money,
+  bool includeBought = false,
+  bool includePrices = false,
+}) {
+  final toBuy = items.where((i) => !i.isDone);
+  final bought = includeBought
+      ? items.where((i) => i.isDone)
+      : const <BazarItem>[];
+  String line(BazarItem i) {
+    final parts = StringBuffer('• ${i.name}');
+    if (i.quantity != null) parts.write(' — ${i.quantity}');
+    if (includePrices && i.estimate != null) {
+      parts.write(' · ${money(Money(i.estimate!))}');
+    }
+    if (i.isDone) parts.write(' ($boughtLabel)');
+    return parts.toString();
+  }
+
+  return ['$title:', ...toBuy.map(line), ...bought.map(line)].join('\n');
 }
 
 /// Splits "Rice 5 kg" into ("Rice", "5 kg"): the first item of
@@ -247,6 +303,18 @@ class BazarRepository {
 
   Future<void> restoreAll(List<BazarItem> rows) =>
       _db.batch((b) => b.insertAllOnConflictUpdate(_db.bazarItems, rows));
+
+  /// Saves a dragged order: [ids] top to bottom. Ticked items keep their
+  /// places, so unticking for next month brings back the same order.
+  Future<void> reorder(List<String> ids) => _db.batch((b) {
+    for (final (i, id) in ids.indexed) {
+      b.update(
+        _db.bazarItems,
+        BazarItemsCompanion(sortOrder: Value(i)),
+        where: (t) => t.id.equals(id),
+      );
+    }
+  });
 
   /// Unticks everything: the same list again for next month's shopping.
   Future<void> untickAll() =>

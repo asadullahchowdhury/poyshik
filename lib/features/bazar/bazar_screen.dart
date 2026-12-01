@@ -9,7 +9,6 @@ import '../../app/router.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
-import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/feedback.dart';
 import '../../core/widgets/poyshik_card.dart';
 import '../../core/widgets/section_header.dart';
@@ -19,6 +18,7 @@ import '../transactions/add_transaction_sheet.dart';
 import '../transactions/transactions_repository.dart';
 import '../voice/voice_sheet.dart';
 import 'bazar_repository.dart';
+import 'share_list_sheet.dart';
 
 /// The shopping list: a notepad with tick boxes. Add, tick, untick, swipe
 /// to delete; clear what's bought or untick all to reuse the list.
@@ -33,6 +33,10 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
   final _input = TextEditingController();
   final _focus = FocusNode();
 
+  /// The order the user just dragged into, shown until the database
+  /// catches up (so a dropped item never jumps back for a frame).
+  List<String>? _dragOrder;
+
   @override
   void dispose() {
     _input.dispose();
@@ -46,7 +50,16 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
     _input.clear();
     unawaited(HapticFeedback.selectionClick());
     await ref.read(bazarRepositoryProvider).addFromText(text);
-    _focus.requestFocus(); // keep typing the next item
+    _focus.requestFocus(); // a fresh line, ready for the next item
+  }
+
+  void _reorder(List<BazarItem> toBuy, int from, int to) {
+    final ids = [for (final i in toBuy) i.id];
+    final moved = ids.removeAt(from);
+    ids.insert(to, moved); // [to] is already adjusted for the removal
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _dragOrder = ids);
+    unawaited(ref.read(bazarRepositoryProvider).reorder(ids));
   }
 
   /// Say the whole list at once; each item lands on its own line.
@@ -125,7 +138,17 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
     final l10n = AppLocalizations.of(context);
     final c = context.colors;
     final items = ref.watch(bazarItemsProvider).value ?? const [];
-    final toBuy = items.where((i) => !i.isDone).toList();
+    var toBuy = items.where((i) => !i.isDone).toList();
+    final drag = _dragOrder;
+    if (drag != null) {
+      final saved = [for (final i in toBuy) i.id];
+      if (saved.join() == drag.join() || saved.length != drag.length) {
+        _dragOrder = null; // the database has caught up (or items changed)
+      } else {
+        final at = {for (final (i, id) in drag.indexed) id: i};
+        toBuy = [...toBuy]..sort((a, b) => (at[a.id] ?? 0) - (at[b.id] ?? 0));
+      }
+    }
     final bought = items.where((i) => i.isDone).toList();
     final estimate = toBuy.fold<int>(0, (s, i) => s + (i.estimate ?? 0));
     final paid = bought.fold<int>(0, (s, i) => s + (i.estimate ?? 0));
@@ -134,6 +157,12 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
       appBar: AppBar(
         title: Text(l10n.bazarTitle),
         actions: [
+          if (items.isNotEmpty)
+            IconButton(
+              tooltip: l10n.bazarShareTitle,
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () => unawaited(showShareListSheet(context, items)),
+            ),
           if (items.isNotEmpty)
             PopupMenuButton<String>(
               onSelected: (v) => unawaited(
@@ -156,98 +185,190 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          Space.screen,
+          Space.sm,
+          Space.screen,
+          Space.huge,
+        ),
+        children: [
+          if (items.isEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.xs,
+                Space.sm,
+                Space.xs,
+                Space.lg,
+              ),
+              child: Text(
+                l10n.bazarEmptyBody,
+                style: AppType.body.copyWith(color: c.inkMuted),
+              ),
+            ),
+          ] else
+            SectionHeader(
+              l10n.bazarToBuy(toBuy.length),
+              trailing: estimate > 0
+                  ? Text(
+                      l10n.bazarEstimate(MoneyFormat.format(Money(estimate))),
+                      style: AppType.caption.copyWith(color: c.inkMuted),
+                    )
+                  : null,
+            ),
+          // To buy, then the "Add an item" line at the bottom, like an
+          // empty line on a page.
+          PoyshikCard(
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
+            child: Column(
+              children: [
+                if (toBuy.isNotEmpty)
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    itemCount: toBuy.length,
+                    onReorderItem: (from, to) => _reorder(toBuy, from, to),
+                    proxyDecorator: (child, _, _) => Material(
+                      color: c.surfaceRaised,
+                      elevation: 6,
+                      shadowColor: c.shadow,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                      child: child,
+                    ),
+                    itemBuilder: (context, i) =>
+                        ReorderableDelayedDragStartListener(
+                          key: ValueKey(toBuy[i].id),
+                          index: i,
+                          child: _ItemTile(
+                            item: toBuy[i],
+                            divider: i > 0,
+                            onDelete: (it) => unawaited(_delete(it)),
+                            handle: ReorderableDragStartListener(
+                              index: i,
+                              child: Semantics(
+                                label: l10n.bazarDragHint,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(Space.sm),
+                                  child: Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 20,
+                                    color: c.inkSubtle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                if (toBuy.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 56),
+                    child: Divider(),
+                  ),
+                _AddLine(
+                  controller: _input,
+                  focusNode: _focus,
+                  onSubmit: () => unawaited(_add()),
+                  onSpeak: () => unawaited(_speak()),
+                ),
+              ],
+            ),
+          ),
+          if (bought.isNotEmpty) ...[
+            const SizedBox(height: Space.xl),
+            SectionHeader(
+              paid > 0
+                  ? '${l10n.bazarDone} · '
+                        '${l10n.bazarPaid(MoneyFormat.format(Money(paid)))}'
+                  : l10n.bazarDone,
+              trailing: SectionAction(
+                label: l10n.bazarLogSpend,
+                onTap: () => unawaited(_logSpend(bought)),
+              ),
+            ),
+            PoyshikCard(
+              padding: const EdgeInsets.symmetric(vertical: Space.xs),
+              child: Column(
+                children: [
+                  for (var i = 0; i < bought.length; i++)
+                    _ItemTile(
+                      key: ValueKey(bought[i].id),
+                      item: bought[i],
+                      divider: i > 0,
+                      onDelete: (it) => unawaited(_delete(it)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The last line of the list: write the next item right where it goes.
+/// Enter adds it and keeps the keyboard up for the one after; the mic takes
+/// a whole spoken list.
+class _AddLine extends StatelessWidget {
+  const _AddLine({
+    required this.controller,
+    required this.focusNode,
+    required this.onSubmit,
+    required this.onSpeak,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onSubmit;
+  final VoidCallback onSpeak;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.xs, 0),
+      child: Row(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.screen,
-              Space.sm,
-              Space.screen,
-              Space.md,
-            ),
+            padding: const EdgeInsets.fromLTRB(Space.xs, 0, Space.md, 0),
+            child: Icon(Icons.add_rounded, color: c.brand),
+          ),
+          Expanded(
             child: TextField(
-              controller: _input,
-              focusNode: _focus,
+              controller: controller,
+              focusNode: focusNode,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => unawaited(_add()),
+              // Keep the keyboard open: the next line is ready to write.
+              onEditingComplete: () {},
+              onSubmitted: (_) => onSubmit(),
+              style: AppType.body.copyWith(color: c.ink),
               decoration: InputDecoration(
-                hintText: l10n.bazarAddHint,
-                prefixIcon: const Icon(Icons.add_rounded),
-                // Mic until something is typed, then a send arrow.
-                suffixIcon: ValueListenableBuilder(
-                  valueListenable: _input,
-                  builder: (context, value, _) => value.text.trim().isEmpty
-                      ? IconButton(
-                          tooltip: l10n.voiceSpeak,
-                          icon: Icon(Icons.mic_rounded, color: c.brand),
-                          onPressed: () => unawaited(_speak()),
-                        )
-                      : IconButton(
-                          icon: Icon(
-                            Icons.arrow_upward_rounded,
-                            color: c.brand,
-                          ),
-                          onPressed: () => unawaited(_add()),
-                        ),
-                ),
+                hintText: l10n.bazarAddLine,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: Space.lg),
               ),
             ),
           ),
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: EmptyState(
-                      icon: Icons.shopping_basket_outlined,
-                      title: l10n.bazarEmptyTitle,
-                      message: l10n.bazarEmptyBody,
-                    ),
+          ValueListenableBuilder(
+            valueListenable: controller,
+            builder: (context, value, _) => value.text.trim().isEmpty
+                ? IconButton(
+                    tooltip: l10n.voiceSpeak,
+                    icon: Icon(Icons.mic_rounded, color: c.brand),
+                    onPressed: onSpeak,
                   )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.screen,
-                      0,
-                      Space.screen,
-                      Space.huge,
-                    ),
-                    children: [
-                      if (toBuy.isNotEmpty) ...[
-                        SectionHeader(
-                          l10n.bazarToBuy(toBuy.length),
-                          trailing: estimate > 0
-                              ? Text(
-                                  l10n.bazarEstimate(
-                                    MoneyFormat.format(Money(estimate)),
-                                  ),
-                                  style: AppType.caption.copyWith(
-                                    color: c.inkMuted,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        _ItemCard(
-                          items: toBuy,
-                          onDelete: (i) => unawaited(_delete(i)),
-                        ),
-                      ],
-                      if (bought.isNotEmpty) ...[
-                        const SizedBox(height: Space.xl),
-                        SectionHeader(
-                          paid > 0
-                              ? '${l10n.bazarDone} · '
-                                    '${l10n.bazarPaid(MoneyFormat.format(Money(paid)))}'
-                              : l10n.bazarDone,
-                          trailing: SectionAction(
-                            label: l10n.bazarLogSpend,
-                            onTap: () => unawaited(_logSpend(bought)),
-                          ),
-                        ),
-                        _ItemCard(
-                          items: bought,
-                          onDelete: (i) => unawaited(_delete(i)),
-                        ),
-                      ],
-                    ],
+                : IconButton(
+                    tooltip: l10n.bazarAddLine,
+                    icon: Icon(Icons.keyboard_return_rounded, color: c.brand),
+                    onPressed: onSubmit,
                   ),
           ),
         ],
@@ -256,63 +377,68 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
   }
 }
 
-class _ItemCard extends ConsumerWidget {
-  const _ItemCard({required this.items, required this.onDelete});
+/// One item: swipe to delete, tap to edit, tap the price spot to price it.
+class _ItemTile extends ConsumerWidget {
+  const _ItemTile({
+    super.key,
+    required this.item,
+    required this.divider,
+    required this.onDelete,
+    this.handle,
+  });
 
-  final List<BazarItem> items;
+  final BazarItem item;
+  final bool divider;
   final ValueChanged<BazarItem> onDelete;
+
+  /// Drag handle (to-buy items only).
+  final Widget? handle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final repo = ref.read(bazarRepositoryProvider);
-    return PoyshikCard(
-      padding: const EdgeInsets.symmetric(vertical: Space.xs),
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              const Padding(
-                padding: EdgeInsets.only(left: 56),
-                child: Divider(),
-              ),
-            Dismissible(
-              key: ValueKey(items[i].id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: Space.xl),
-                color: c.expense.withValues(alpha: 0.12),
-                child: Icon(Icons.delete_outline_rounded, color: c.expense),
-              ),
-              onDismissed: (_) => onDelete(items[i]),
-              child: _ItemRow(
-                item: items[i],
-                onToggle: () {
-                  unawaited(HapticFeedback.selectionClick());
-                  unawaited(repo.setDone(items[i].id, done: !items[i].isDone));
-                },
-                onEdit: () => unawaited(
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (_) => _EditItemSheet(item: items[i]),
-                  ),
-                ),
-                onPrice: () => unawaited(
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    builder: (_) => _PriceSheet(item: items[i]),
-                  ),
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (divider)
+          const Padding(padding: EdgeInsets.only(left: 56), child: Divider()),
+        Dismissible(
+          key: ValueKey('swipe-${item.id}'),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: Space.xl),
+            color: c.expense.withValues(alpha: 0.12),
+            child: Icon(Icons.delete_outline_rounded, color: c.expense),
+          ),
+          onDismissed: (_) => onDelete(item),
+          child: _ItemRow(
+            item: item,
+            handle: handle,
+            onToggle: () {
+              unawaited(HapticFeedback.selectionClick());
+              unawaited(repo.setDone(item.id, done: !item.isDone));
+            },
+            onEdit: () => unawaited(
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (_) => _EditItemSheet(item: item),
               ),
             ),
-          ],
-        ],
-      ),
+            onPrice: () => unawaited(
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (_) => _PriceSheet(item: item),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -323,11 +449,13 @@ class _ItemRow extends StatelessWidget {
     required this.onToggle,
     required this.onEdit,
     required this.onPrice,
+    this.handle,
   });
 
   final BazarItem item;
   final VoidCallback onToggle;
   final VoidCallback onEdit;
+  final Widget? handle;
 
   /// The price spot: expected before buying (~৳), what was paid after.
   final VoidCallback onPrice;
@@ -339,7 +467,12 @@ class _ItemRow extends StatelessWidget {
     return InkWell(
       onTap: onEdit,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xxs, Space.lg, 0),
+        padding: EdgeInsets.fromLTRB(
+          Space.xs,
+          Space.xxs,
+          handle == null ? Space.lg : 0,
+          0,
+        ),
         child: Row(
           children: [
             Checkbox(
@@ -398,6 +531,7 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
             ),
+            ?handle,
           ],
         ),
       ),

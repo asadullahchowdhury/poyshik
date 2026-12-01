@@ -674,5 +674,17 @@
   "voiceEditHint": "What you said appears here. You can fix it.",
   "voiceKeyboardTitle": "This phone can't listen in Bangla directly",
   "voiceKeyboardBody": "Tap the 🎤 on your keyboard and speak Bangla (Gboard understands it), or just type.",
-  "voiceKeyboardHint": "e.g. চা বিশ টাকা"
+  "voiceKeyboardHint": "e.g. চা বিশ টাকা",
+  "bazarAddLine": "Add an item",
+  "bazarDragHint": "Drag to reorder",
+  "makerNote": "I built Poyshik because I wanted a calm way to see where my taka goes. It works offline, needs no account, and keeps your data on your phone. Thank you for using it.",
+  "makerCredit": "Designed & built by",
+  "bazarShareTitle": "Send the list",
+  "bazarShareWithPrices": "Include prices",
+  "bazarShareWithBought": "Include bought items",
+  "bazarCopy": "Copy",
+  "bazarShare": "Share",
+  "bazarCopied": "List copied",
+  "bazarBoughtLabel": "bought",
+  "voiceOpenKeyboard": "Tap to open the keyboard"
 }

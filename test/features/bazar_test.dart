@@ -50,6 +50,82 @@ void main() {
     );
   });
 
+  test('a shared list pastes back as the same items', () {
+    BazarItem item(String name, String? qty, int? taka, {bool done = false}) =>
+        BazarItem(
+          id: name,
+          name: name,
+          quantity: qty,
+          estimate: taka == null ? null : taka * 100,
+          isDone: done,
+          sortOrder: 0,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+    final items = [
+      item('Rice', '5 kg', 450),
+      item('Onion', '2 kg', null),
+      item('Hilsa', '1 kg', 1250),
+      item('Eggs', '2 dozen', 300, done: true),
+    ];
+    // Like the app's formatter: grouping commas in amounts.
+    String money(Money m) {
+      final taka = m.minor ~/ 100;
+      return taka >= 1000
+          ? '৳${taka ~/ 1000},${(taka % 1000).toString().padLeft(3, '0')}'
+          : '৳$taka';
+    }
+
+    final plain = formatBazarList(
+      items,
+      title: 'Bazar list',
+      boughtLabel: 'bought',
+      money: money,
+    );
+    expect(plain, 'Bazar list:\n• Rice — 5 kg\n• Onion — 2 kg\n• Hilsa — 1 kg');
+    // No tick boxes or emoji: many phone fonts show those as empty squares.
+    expect(plain, isNot(matches(RegExp('[☐☑✓🛒]'))));
+
+    final full = formatBazarList(
+      items,
+      title: 'Bazar list',
+      boughtLabel: 'bought',
+      money: money,
+      includeBought: true,
+      includePrices: true,
+    );
+    expect(full.split('\n').last, '• Eggs — 2 dozen · ৳300 (bought)');
+    expect(full, contains('• Hilsa — 1 kg · ৳1,250'));
+
+    final back = parseBazarItems(full);
+    expect(
+      [for (final e in back) (e.name, e.quantity, e.price?.minor)],
+      [
+        ('Rice', '5 kg', 45000),
+        ('Onion', '2 kg', null),
+        ('Hilsa', '1 kg', 125000),
+        ('Eggs', '2 dozen', 30000),
+      ],
+    );
+
+    // Bangla labels and the older format paste back too.
+    expect(
+      parseBazarItems('বাজারের তালিকা:\n• চাল — ৫ কেজি (কেনা হয়েছে)')
+          .map((e) => (e.name, e.quantity)),
+      [('চাল', '৫ কেজি')],
+    );
+    expect(parseBazarItems('🛒 Bazar list\n☐ Rice — 5 kg').map((e) => e.name), [
+      'Rice',
+    ]);
+
+    // Lists written by hand elsewhere.
+    expect(
+      parseBazarItems('1. Rice 5 kg\n- Oil 1 L\n• Salt\n✓ Tea\n২) ডাল ১ কেজি')
+          .map((e) => e.name),
+      ['Rice', 'Oil', 'Salt', 'Tea', 'ডাল'],
+    );
+  });
+
   group('repository', () {
     late AppDatabase db;
     late BazarRepository repo;
@@ -105,6 +181,27 @@ void main() {
       // Clearing the price removes it.
       await repo.update(fish.id, name: 'Hilsa');
       expect((await repo.watchAll().first).single.estimate, isNull);
+    });
+
+    test('a dragged order is kept, also after untick all', () async {
+      await repo.addFromText('Rice, Oil, Salt, Eggs');
+      var items = await repo.watchAll().first;
+      final id = {for (final i in items) i.name: i.id};
+      // Shop layout: eggs and salt first.
+      await repo.reorder([id['Eggs']!, id['Salt']!, id['Rice']!, id['Oil']!]);
+      items = await repo.watchAll().first;
+      expect(items.map((i) => i.name), ['Eggs', 'Salt', 'Rice', 'Oil']);
+
+      await repo.setDone(id['Salt']!, done: true);
+      await repo.setDone(id['Rice']!, done: true);
+      await repo.untickAll();
+      items = await repo.watchAll().first;
+      expect(items.map((i) => i.name), ['Eggs', 'Salt', 'Rice', 'Oil']);
+
+      // New items go to the bottom.
+      await repo.addFromText('Tea');
+      items = await repo.watchAll().first;
+      expect(items.last.name, 'Tea');
     });
   });
 }
