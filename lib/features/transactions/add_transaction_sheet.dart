@@ -93,6 +93,10 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
   /// How this new entry repeats; null = once.
   RepeatChoice? _repeat;
 
+  /// True once the user chose the account themselves (or is editing): from
+  /// then on the account never changes on its own.
+  late bool _accountChosen;
+
   bool get _isEdit => widget.existing != null;
   bool get _isIncome => _type == TransactionType.income;
   bool get _isTransfer => _type == TransactionType.transfer;
@@ -113,7 +117,8 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     _occurredAt = e?.occurredAt ?? DateTime.now();
     _note = TextEditingController(text: e?.note ?? pre?.note ?? '');
     _showNote = _note.text.isNotEmpty;
-    if (_accountId == null) unawaited(_loadDefaultAccount());
+    _accountChosen = e != null;
+    if (_accountId == null) unawaited(_suggestAccount());
     if (widget.startWithVoice) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _voice());
     }
@@ -150,6 +155,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
         _showNote = true;
       }
     });
+    unawaited(_suggestAccount());
   }
 
   /// "1250.5" for the numpad: Latin digits, no grouping, no symbol.
@@ -161,11 +167,27 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     return '$whole.${f.endsWith('0') ? f[0] : f}';
   }
 
-  Future<void> _loadDefaultAccount() async {
+  /// Suggests the account this kind of entry usually uses (salary → bank,
+  /// rickshaw → cash), unless the user already picked one.
+  Future<void> _suggestAccount() async {
+    if (_accountChosen || _isTransfer) {
+      if (_accountId == null) {
+        final id = await ref
+            .read(transactionsRepositoryProvider)
+            .defaultAccountId();
+        if (mounted && _accountId == null) setState(() => _accountId = id);
+      }
+      return;
+    }
+    final type = _type;
+    final categoryId = _categoryId;
     final id = await ref
         .read(transactionsRepositoryProvider)
-        .defaultAccountId();
-    if (mounted && _accountId == null) setState(() => _accountId = id);
+        .suggestedAccountId(type: type, categoryId: categoryId);
+    // Ignore a late answer if the user moved on meanwhile.
+    if (!mounted || _accountChosen || id == null) return;
+    if (type != _type || categoryId != _categoryId) return;
+    if (id != _accountId) setState(() => _accountId = id);
   }
 
   @override
@@ -196,6 +218,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
             .firstOrNull;
       }
     });
+    unawaited(_suggestAccount());
   }
 
   void _swapAccounts() {
@@ -248,6 +271,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
         _toAccountId = id;
       } else {
         _accountId = id;
+        _accountChosen = true;
       }
     });
   }
@@ -451,6 +475,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
                 onSelected: (id) {
                   unawaited(HapticFeedback.selectionClick());
                   setState(() => _categoryId = id);
+                  unawaited(_suggestAccount());
                 },
               ),
             const SizedBox(height: Space.lg),

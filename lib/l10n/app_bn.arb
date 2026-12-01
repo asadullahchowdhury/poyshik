@@ -333,5 +333,17 @@
   "voiceEditHint": "যা বললেন এখানে দেখাবে। ঠিক করে নিতে পারেন।",
   "voiceKeyboardTitle": "এই ফোন সরাসরি বাংলা শুনতে পারে না",
   "voiceKeyboardBody": "কিবোর্ডের 🎤 চেপে বাংলায় বলুন (Gboard বোঝে), অথবা টাইপ করুন।",
-  "voiceKeyboardHint": "যেমন: চা বিশ টাকা"
+  "voiceKeyboardHint": "যেমন: চা বিশ টাকা",
+  "bazarAddLine": "আইটেম যোগ করুন",
+  "bazarDragHint": "সাজাতে টেনে সরান",
+  "makerNote": "পয়শিক বানিয়েছি, কারণ আমি চেয়েছিলাম শান্তভাবে দেখতে আমার টাকা কোথায় যায়। এটি অফলাইনে চলে, কোনো অ্যাকাউন্ট লাগে না, আর আপনার তথ্য আপনার ফোনেই রাখে। ব্যবহার করার জন্য ধন্যবাদ।",
+  "makerCredit": "ডিজাইন ও তৈরি করেছেন",
+  "bazarShareTitle": "তালিকা পাঠান",
+  "bazarShareWithPrices": "দাম সহ",
+  "bazarShareWithBought": "কেনা আইটেম সহ",
+  "bazarCopy": "কপি",
+  "bazarShare": "শেয়ার",
+  "bazarCopied": "তালিকা কপি হয়েছে",
+  "bazarBoughtLabel": "কেনা হয়েছে",
+  "voiceOpenKeyboard": "কিবোর্ড খুলতে চাপুন"
 }

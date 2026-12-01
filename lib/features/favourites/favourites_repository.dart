@@ -81,12 +81,19 @@ class FavouritesRepository {
     return rows.any((r) => (r.note ?? '') == (note ?? ''));
   }
 
-  /// Logs the favourite now, in [accountId] unless it has its own account.
-  Future<String> log(QuickTemplate t, {required String accountId}) {
+  /// Logs the favourite now: in its own account if it has one, else where
+  /// this category usually goes, else [accountId].
+  Future<String> log(QuickTemplate t, {required String accountId}) async {
+    final usual = t.accountId == null
+        ? await _transactions.suggestedAccountId(
+            type: t.type,
+            categoryId: t.categoryId,
+          )
+        : null;
     return _transactions.add((
       type: t.type,
       amount: Money(t.amount),
-      accountId: t.accountId ?? accountId,
+      accountId: t.accountId ?? usual ?? accountId,
       categoryId: t.categoryId,
       toAccountId: null,
       occurredAt: DateTime.now(),

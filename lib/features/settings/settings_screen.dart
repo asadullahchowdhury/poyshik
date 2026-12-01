@@ -12,6 +12,7 @@ import '../../core/widgets/poyshik_card.dart';
 import '../../l10n/app_localizations.dart';
 import '../reminders/reminders.dart';
 import 'currency_picker.dart';
+import 'maker_note.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -206,6 +207,11 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: Space.lg),
+              child: Divider(),
+            ),
+            const MakerNote(),
           ]),
         ],
       ),
