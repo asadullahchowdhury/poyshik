@@ -1,7 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-// Schema v2 (v2 added favourites, recurring rules and the bazar list).
+// Schema v3 (v2 added favourites, recurring rules and the bazar list;
+// v3 links bought bazar items to the expense they were logged in).
 // Conventions:
 // - Money columns are INTEGER poisha (never REAL).
 // - IDs are UUID v4 text, so data can be merged or synced later.
@@ -209,6 +210,14 @@ class BazarItems extends Table with _Timestamps {
   IntColumn get estimate => integer().nullable()();
   BoolColumn get isDone => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// The expense this bought item was logged in (v3). Deleting or undoing
+  /// that expense clears it, so the item counts as not logged again.
+  TextColumn get transactionId => text().nullable().references(
+    Transactions,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

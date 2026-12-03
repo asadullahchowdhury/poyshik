@@ -270,10 +270,22 @@ class BazarRepository {
     );
   }
 
+  /// Ticks or unticks. Unticking also forgets the expense it was logged in.
   Future<void> setDone(String id, {required bool done}) =>
       (_db.update(_db.bazarItems)..where((b) => b.id.equals(id))).write(
         BazarItemsCompanion(
           isDone: Value(done),
+          transactionId: done ? const Value.absent() : const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Marks bought items as logged in [transactionId], so the next "Log what
+  /// you spent" only counts what was bought after it.
+  Future<void> markLogged(List<String> ids, String transactionId) =>
+      (_db.update(_db.bazarItems)..where((b) => b.id.isIn(ids))).write(
+        BazarItemsCompanion(
+          transactionId: Value(transactionId),
           updatedAt: Value(DateTime.now()),
         ),
       );
@@ -321,6 +333,7 @@ class BazarRepository {
       (_db.update(_db.bazarItems)..where((b) => b.isDone.equals(true))).write(
         BazarItemsCompanion(
           isDone: const Value(false),
+          transactionId: const Value(null),
           updatedAt: Value(DateTime.now()),
         ),
       );
