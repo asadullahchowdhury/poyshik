@@ -35,6 +35,9 @@ export const site = {
     name: 'Rahat Chowdhury',
     url: clean(env.PUBLIC_CREATOR_URL),
   },
+  /** GitHub "owner/repo" whose releases host the APKs; the download count
+   *  next to the buttons is read from there. Empty hides the count. */
+  githubRepo: clean(env.PUBLIC_GITHUB_REPO) ?? 'asadullahchowdhury/poyshik',
   /** Optional; the footer hides the contact link when empty. */
   contactEmail: clean(env.PUBLIC_CONTACT_EMAIL),
   year: new Date().getFullYear(),

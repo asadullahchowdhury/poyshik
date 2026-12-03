@@ -1,0 +1,143 @@
+---
+// "1,234 downloads", live from GitHub: every APK on every release counts
+// itself when downloaded, from this site's buttons or the app's own
+// updater. Hidden until a real number arrives, so it never shows 0 or an
+// error. The visitor's browser asks GitHub directly; nothing else is sent.
+import { site } from '../config/site';
+
+interface Props {
+  tone?: 'light' | 'dark';
+}
+const { tone = 'light' } = Astro.props;
+const repo = site.githubRepo;
+---
+
+{repo && (
+  <p class:list={['dl-count', `dl-count--${tone}`]} data-download-count={repo} hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 3v11.2l4.6-4.6 1.4 1.4-7 7-7-7 1.4-1.4 4.6 4.6V3h2ZM5 19h14v2H5v-2Z"
+      />
+    </svg>
+    <span>
+      <span data-count>0</span> downloads
+    </span>
+  </p>
+)}
+
+<script>
+  const els = [...document.querySelectorAll<HTMLElement>('[data-download-count]')];
+  const repo = els[0]?.dataset.downloadCount;
+  const KEY = 'poyshik-downloads';
+  const FRESH_MS = 15 * 60 * 1000;
+
+  async function total(): Promise<number | null> {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
+      if (cached && Date.now() - cached.at < FRESH_MS) return cached.n;
+    } catch {
+      /* storage unavailable: just fetch */
+    }
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!res.ok) return null;
+    const releases: { assets?: { name: string; download_count: number }[] }[] = await res.json();
+    let n = 0;
+    for (const r of releases)
+      for (const a of r.assets ?? []) if (a.name.endsWith('.apk')) n += a.download_count;
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ n, at: Date.now() }));
+    } catch {
+      /* ignore */
+    }
+    return n;
+  }
+
+  /**
+   * Exact up to 9,999 ("4,812"); above that, compact and rounded DOWN with
+   * a "+" so it never claims more than the real count ("12K+", "1.5M+").
+   */
+  function formatCount(v: number): string {
+    const n = Math.floor(v);
+    if (n < 10_000) return n.toLocaleString('en-US');
+    const compact = (value: number, unit: number, suffix: string) => {
+      // One decimal below 100 of the unit (1.5M+), whole numbers above.
+      const scaled = value / unit;
+      const shown = scaled < 100 ? Math.floor(scaled * 10) / 10 : Math.floor(scaled);
+      return `${shown.toLocaleString('en-US')}${suffix}+`;
+    };
+    if (n < 1_000_000) return `${Math.floor(n / 1_000).toLocaleString('en-US')}K+`;
+    if (n < 1_000_000_000) return compact(n, 1_000_000, 'M');
+    return compact(n, 1_000_000_000, 'B');
+  }
+
+  /** Counts up from 0 the first time it scrolls into view. */
+  function show(el: HTMLElement, n: number) {
+    const out = el.querySelector<HTMLElement>('[data-count]')!;
+    const fmt = formatCount;
+    el.hidden = false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      out.textContent = fmt(n);
+      return;
+    }
+    const run = () => {
+      const start = performance.now();
+      const dur = 1200;
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - start) / dur);
+        out.textContent = fmt(n * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        run();
+      }
+    });
+    io.observe(el);
+  }
+
+  if (repo) {
+    total()
+      .then((n) => {
+        if (n && n > 0) els.forEach((el) => show(el, n));
+      })
+      .catch(() => {
+        /* offline or rate-limited: stay hidden */
+      });
+  }
+</script>
+
+<style>
+  .dl-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 0;
+    font: 500 0.92rem/1 var(--font-ui);
+    letter-spacing: 0.01em;
+  }
+  .dl-count[hidden] {
+    display: none;
+  }
+  .dl-count--light {
+    color: var(--ink-muted, #5b6660);
+  }
+  .dl-count--dark {
+    color: var(--on-forest-muted);
+  }
+  .dl-count [data-count] {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .dl-count--light [data-count] {
+    color: var(--forest, #123d2e);
+  }
+  .dl-count--dark [data-count] {
+    color: var(--on-forest);
+  }
+</style>
