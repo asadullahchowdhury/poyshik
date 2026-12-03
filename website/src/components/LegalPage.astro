@@ -5,15 +5,17 @@ import Footer from './Footer.astro';
 
 interface Props {
   title: string;
+  /** Drafts say so, stay out of search engines and out of the sitemap. */
+  draft?: boolean;
 }
-const { title } = Astro.props;
+const { title, draft = true } = Astro.props;
 ---
 
-<Base title={title} noindex>
+<Base title={title} noindex={draft}>
   <Header />
   <main id="main" class="legal">
     <div class="container">
-      <p class="eyebrow">Draft · not yet published</p>
+      {draft && <p class="eyebrow">Draft · not yet published</p>}
       <h1 class="display h2">{title}</h1>
       <div class="legal__body">
         <slot />
@@ -36,6 +38,9 @@ const { title } = Astro.props;
     color: var(--ink);
     font-size: 1.15rem;
     margin: 32px 0 8px;
+  }
+  .legal__body :global(.updated) {
+    font-size: 0.92rem;
   }
   .legal__body :global(.note) {
     padding: 16px 20px;

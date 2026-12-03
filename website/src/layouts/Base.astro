@@ -9,10 +9,17 @@ interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
+  /** The whole <title>, used as is (the home page's keyword title). */
+  fullTitle?: string;
+  /** schema.org structured data, rendered as JSON-LD. */
+  jsonLd?: Record<string, unknown>;
 }
 
-const { title, description = site.description, noindex = false } = Astro.props;
-const fullTitle = title ? `${title} · ${site.name}` : `${site.name} — ${site.tagline}`;
+const { title, description = site.description, noindex = false, jsonLd } = Astro.props;
+const fullTitle =
+  Astro.props.fullTitle ?? (title ? `${title} · ${site.name}` : `${site.name} — ${site.tagline}`);
+// "<" escaped so text inside can never close the script tag.
+const ldJson = jsonLd && JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(`${base}og-image.png`, Astro.site);
@@ -51,6 +58,8 @@ const takaFont = `@font-face{font-family:'PoyshikTaka';src:url('${base}fonts/Poy
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+
+    {ldJson && <script is:inline type="application/ld+json" set:html={ldJson} />}
 
     <style is:inline set:html={takaFont} />
     <script is:inline>
