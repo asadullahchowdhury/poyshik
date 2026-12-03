@@ -112,9 +112,13 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
 
   /// Opens the add sheet as a Groceries expense, pre-filled with what the
   /// ticked items cost (the user can still correct the total).
+  /// Logs the bought items that aren't in an expense yet, then links them
+  /// to the expense the user saves (nothing changes if they cancel).
   Future<void> _logSpend(List<BazarItem> bought) async {
     final l10n = AppLocalizations.of(context);
-    final estimate = bought.fold<int>(0, (sum, b) => sum + (b.estimate ?? 0));
+    final unlogged = bought.where((b) => b.transactionId == null).toList();
+    if (unlogged.isEmpty) return;
+    final estimate = unlogged.fold<int>(0, (sum, b) => sum + (b.estimate ?? 0));
     final categories = await ref
         .read(transactionsRepositoryProvider)
         .categoriesByUsage(CategoryKind.expense);
@@ -122,7 +126,7 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
     final groceries = categories
         .where((c) => c.systemKey == 'groceries')
         .firstOrNull;
-    await showAddTransactionSheet(
+    final saved = await showAddTransactionSheet(
       context,
       prefill: (
         type: TransactionType.expense,
@@ -131,6 +135,10 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
         note: l10n.bazarExpenseNote,
       ),
     );
+    if (saved == null) return;
+    await ref.read(bazarRepositoryProvider).markLogged([
+      for (final b in unlogged) b.id,
+    ], saved);
   }
 
   @override
@@ -152,6 +160,8 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
     final bought = items.where((i) => i.isDone).toList();
     final estimate = toBuy.fold<int>(0, (s, i) => s + (i.estimate ?? 0));
     final paid = bought.fold<int>(0, (s, i) => s + (i.estimate ?? 0));
+    // Logging only makes sense while something bought isn't logged yet.
+    final hasUnlogged = bought.any((i) => i.transactionId == null);
 
     return Scaffold(
       appBar: AppBar(
@@ -282,10 +292,15 @@ class _BazarScreenState extends ConsumerState<BazarScreen> {
                   ? '${l10n.bazarDone} · '
                         '${l10n.bazarPaid(MoneyFormat.format(Money(paid)))}'
                   : l10n.bazarDone,
-              trailing: SectionAction(
-                label: l10n.bazarLogSpend,
-                onTap: () => unawaited(_logSpend(bought)),
-              ),
+              trailing: hasUnlogged
+                  ? SectionAction(
+                      label: l10n.bazarLogSpend,
+                      onTap: () => unawaited(_logSpend(bought)),
+                    )
+                  : Text(
+                      l10n.bazarAllLogged,
+                      style: AppType.caption.copyWith(color: c.income),
+                    ),
             ),
             PoyshikCard(
               padding: const EdgeInsets.symmetric(vertical: Space.xs),
@@ -498,6 +513,15 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (item.transactionId != null) ...[
+              Icon(Icons.check_circle_rounded, size: 14, color: c.income),
+              const SizedBox(width: 3),
+              Text(
+                AppLocalizations.of(context).bazarLogged,
+                style: AppType.caption.copyWith(color: c.income),
+              ),
+              const SizedBox(width: Space.sm),
+            ],
             if (item.quantity != null)
               Text(
                 item.quantity!,

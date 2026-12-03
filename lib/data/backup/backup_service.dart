@@ -169,6 +169,12 @@ class BackupService {
           (r.categoryId == null || categoryIds.contains(r.categoryId));
       if (!ok) throw const BackupFormatException('Broken recurring link');
     }
+    final txIds = {for (final t in p.transactions) t.id};
+    for (final b in p.bazar) {
+      if (b.transactionId != null && !txIds.contains(b.transactionId)) {
+        throw const BackupFormatException('Broken bazar link');
+      }
+    }
     for (final f in p.favourites) {
       final ok =
           categoryIds.contains(f.categoryId) &&
@@ -210,8 +216,9 @@ class BackupService {
           ..insertAll(_db.categories, parsed.categories)
           ..insertAll(_db.recurringRules, parsed.recurring)
           ..insertAll(_db.quickTemplates, parsed.favourites)
-          ..insertAll(_db.bazarItems, parsed.bazar)
           ..insertAll(_db.transactions, parsed.transactions)
+          // After transactions: a bought item may point at its expense.
+          ..insertAll(_db.bazarItems, parsed.bazar)
           ..insertAll(_db.budgets, parsed.budgets)
           ..insertAll(_db.appSettings, parsed.settings);
       });

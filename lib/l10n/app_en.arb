@@ -686,5 +686,51 @@
   "bazarShare": "Share",
   "bazarCopied": "List copied",
   "bazarBoughtLabel": "bought",
-  "voiceOpenKeyboard": "Tap to open the keyboard"
+  "voiceOpenKeyboard": "Tap to open the keyboard",
+  "bazarLogged": "Logged",
+  "bazarAllLogged": "All logged",
+  "updateTitle": "Updates",
+  "updateCheck": "Check for updates",
+  "updateChecking": "Checking…",
+  "updateLatest": "You have the latest version ({version}).",
+  "@updateLatest": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailable": "Poyshik {version} is available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstall": "Download and install ({size} MB)",
+  "@updateInstall": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloading": "Downloading… {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateInstalling": "Opening the installer. Tap Update to finish.",
+  "updateKeepsData": "Your data stays as it is.",
+  "updateOffline": "Couldn't reach GitHub. Check your internet connection.",
+  "updateCheckFailed": "Couldn't check for updates right now. Try again later.",
+  "updateDownloadFailed": "The download didn't finish. Try again.",
+  "updateChecksum": "The download didn't match the release, so it wasn't installed. Try again.",
+  "updatePermission": "Allow Poyshik to install apps (Android asks the first time), then try again.",
+  "updatePrivacy": "Only when you tap it, Poyshik asks GitHub for the latest release. Nothing about you or your data is sent.",
+  "updateFirstTime": "The first time, Android asks you to allow Poyshik to install apps. Allow it, then tap Update. Your data stays as it is."
 }

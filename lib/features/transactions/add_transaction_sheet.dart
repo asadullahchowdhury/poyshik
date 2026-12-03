@@ -36,13 +36,14 @@ import 'transactions_repository.dart';
 /// The 3-second flow: type the amount → tap a category → Save. Account
 /// defaults to the last one used, date to now. Transfers pick From and To
 /// accounts instead of a category and never count as spending.
-Future<void> showAddTransactionSheet(
+/// Returns the id of the new entry it saved, or null (cancelled or edited).
+Future<String?> showAddTransactionSheet(
   BuildContext context, {
   TransactionRecord? existing,
   EntryPrefill? prefill,
   bool startWithVoice = false,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -299,7 +300,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
         onPressed: () => unawaited(repo.delete(id)),
       ),
     );
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(id);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(snack);
@@ -383,7 +384,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
               onPressed: () => unawaited(repo.delete(newId!)),
             ),
     );
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(newId);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(snack);

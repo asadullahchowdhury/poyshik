@@ -35,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   /// 3. write the new `fromXToY` step in [migration] below;
   /// 4. extend test/drift/app/migration_test.dart and run the tests.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +53,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.quickTemplates);
         await m.createTable(schema.bazarItems);
         await m.addColumn(schema.transactions, schema.transactions.recurringId);
+      },
+      // v3: a bought bazar item remembers the expense it was logged in.
+      from2To3: (m, schema) async {
+        await m.addColumn(schema.bazarItems, schema.bazarItems.transactionId);
       },
     ),
     beforeOpen: (details) async {

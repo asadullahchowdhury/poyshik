@@ -4166,6 +4166,20 @@ class $BazarItemsTable extends BazarItems
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<String> transactionId = GeneratedColumn<String>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE SET NULL',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -4176,6 +4190,7 @@ class $BazarItemsTable extends BazarItems
     estimate,
     isDone,
     sortOrder,
+    transactionId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4236,6 +4251,15 @@ class $BazarItemsTable extends BazarItems
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4277,6 +4301,10 @@ class $BazarItemsTable extends BazarItems
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_id'],
+      ),
     );
   }
 
@@ -4299,6 +4327,10 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
   final int? estimate;
   final bool isDone;
   final int sortOrder;
+
+  /// The expense this bought item was logged in (v3). Deleting or undoing
+  /// that expense clears it, so the item counts as not logged again.
+  final String? transactionId;
   const BazarItem({
     required this.createdAt,
     required this.updatedAt,
@@ -4308,6 +4340,7 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
     this.estimate,
     required this.isDone,
     required this.sortOrder,
+    this.transactionId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4324,6 +4357,9 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
     }
     map['is_done'] = Variable<bool>(isDone);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<String>(transactionId);
+    }
     return map;
   }
 
@@ -4341,6 +4377,9 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
           : Value(estimate),
       isDone: Value(isDone),
       sortOrder: Value(sortOrder),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
     );
   }
 
@@ -4358,6 +4397,7 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
       estimate: serializer.fromJson<int?>(json['estimate']),
       isDone: serializer.fromJson<bool>(json['isDone']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      transactionId: serializer.fromJson<String?>(json['transactionId']),
     );
   }
   @override
@@ -4372,6 +4412,7 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
       'estimate': serializer.toJson<int?>(estimate),
       'isDone': serializer.toJson<bool>(isDone),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'transactionId': serializer.toJson<String?>(transactionId),
     };
   }
 
@@ -4384,6 +4425,7 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
     Value<int?> estimate = const Value.absent(),
     bool? isDone,
     int? sortOrder,
+    Value<String?> transactionId = const Value.absent(),
   }) => BazarItem(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -4393,6 +4435,9 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
     estimate: estimate.present ? estimate.value : this.estimate,
     isDone: isDone ?? this.isDone,
     sortOrder: sortOrder ?? this.sortOrder,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
   );
   BazarItem copyWithCompanion(BazarItemsCompanion data) {
     return BazarItem(
@@ -4404,6 +4449,9 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
       estimate: data.estimate.present ? data.estimate.value : this.estimate,
       isDone: data.isDone.present ? data.isDone.value : this.isDone,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
     );
   }
 
@@ -4417,7 +4465,8 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
           ..write('quantity: $quantity, ')
           ..write('estimate: $estimate, ')
           ..write('isDone: $isDone, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('transactionId: $transactionId')
           ..write(')'))
         .toString();
   }
@@ -4432,6 +4481,7 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
     estimate,
     isDone,
     sortOrder,
+    transactionId,
   );
   @override
   bool operator ==(Object other) =>
@@ -4444,7 +4494,8 @@ class BazarItem extends DataClass implements Insertable<BazarItem> {
           other.quantity == this.quantity &&
           other.estimate == this.estimate &&
           other.isDone == this.isDone &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.transactionId == this.transactionId);
 }
 
 class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
@@ -4456,6 +4507,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
   final Value<int?> estimate;
   final Value<bool> isDone;
   final Value<int> sortOrder;
+  final Value<String?> transactionId;
   final Value<int> rowid;
   const BazarItemsCompanion({
     this.createdAt = const Value.absent(),
@@ -4466,6 +4518,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
     this.estimate = const Value.absent(),
     this.isDone = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BazarItemsCompanion.insert({
@@ -4477,6 +4530,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
     this.estimate = const Value.absent(),
     this.isDone = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : name = Value(name);
   static Insertable<BazarItem> custom({
@@ -4488,6 +4542,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
     Expression<int>? estimate,
     Expression<bool>? isDone,
     Expression<int>? sortOrder,
+    Expression<String>? transactionId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4499,6 +4554,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
       if (estimate != null) 'estimate': estimate,
       if (isDone != null) 'is_done': isDone,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (transactionId != null) 'transaction_id': transactionId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4512,6 +4568,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
     Value<int?>? estimate,
     Value<bool>? isDone,
     Value<int>? sortOrder,
+    Value<String?>? transactionId,
     Value<int>? rowid,
   }) {
     return BazarItemsCompanion(
@@ -4523,6 +4580,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
       estimate: estimate ?? this.estimate,
       isDone: isDone ?? this.isDone,
       sortOrder: sortOrder ?? this.sortOrder,
+      transactionId: transactionId ?? this.transactionId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4554,6 +4612,9 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<String>(transactionId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4571,6 +4632,7 @@ class BazarItemsCompanion extends UpdateCompanion<BazarItem> {
           ..write('estimate: $estimate, ')
           ..write('isDone: $isDone, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('transactionId: $transactionId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4617,6 +4679,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxTransactionsAccount,
     idxTransactionsCategory,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bazar_items', kind: UpdateKind.update)],
+    ),
+  ]);
   @override
   DriftDatabaseOptions get options =>
       const DriftDatabaseOptions(storeDateTimeAsText: true);
@@ -7023,6 +7095,24 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$BazarItemsTable, List<BazarItem>>
+  _bazarItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.bazarItems,
+    aliasName: 'transactions__id__bazar_items__transaction_id',
+  );
+
+  $$BazarItemsTableProcessedTableManager get bazarItemsRefs {
+    final manager = $$BazarItemsTableTableManager(
+      $_db,
+      $_db.bazarItems,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bazarItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -7160,6 +7250,31 @@ class $$TransactionsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> bazarItemsRefs(
+    Expression<bool> Function($$BazarItemsTableFilterComposer f) f,
+  ) {
+    final $$BazarItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bazarItems,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BazarItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.bazarItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -7423,6 +7538,31 @@ class $$TransactionsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> bazarItemsRefs<T extends Object>(
+    Expression<T> Function($$BazarItemsTableAnnotationComposer a) f,
+  ) {
+    final $$BazarItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bazarItems,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BazarItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.bazarItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager
@@ -7443,6 +7583,7 @@ class $$TransactionsTableTableManager
             bool toAccountId,
             bool categoryId,
             bool recurringId,
+            bool bazarItemsRefs,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -7526,10 +7667,11 @@ class $$TransactionsTableTableManager
                 toAccountId = false,
                 categoryId = false,
                 recurringId = false,
+                bazarItemsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
-                  explicitlyWatchedTables: [],
+                  explicitlyWatchedTables: [if (bazarItemsRefs) db.bazarItems],
                   addJoins:
                       <
                         T extends TableManagerState<
@@ -7594,7 +7736,28 @@ class $$TransactionsTableTableManager
                         return state;
                       },
                   getPrefetchedDataCallback: (items) async {
-                    return [];
+                    return [
+                      if (bazarItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TransactionRecord,
+                          $TransactionsTable,
+                          BazarItem,
+                          $BazarItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._bazarItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).bazarItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
                 );
               },
@@ -7619,6 +7782,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool toAccountId,
         bool categoryId,
         bool recurringId,
+        bool bazarItemsRefs,
       })
     >;
 typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
@@ -8591,6 +8755,7 @@ typedef $$BazarItemsTableCreateCompanionBuilder = BazarItemsCompanion Function({
   Value<int?> estimate,
   Value<bool> isDone,
   Value<int> sortOrder,
+  Value<String?> transactionId,
   Value<int> rowid,
 });
 typedef $$BazarItemsTableUpdateCompanionBuilder = BazarItemsCompanion Function({
@@ -8602,8 +8767,32 @@ typedef $$BazarItemsTableUpdateCompanionBuilder = BazarItemsCompanion Function({
   Value<int?> estimate,
   Value<bool> isDone,
   Value<int> sortOrder,
+  Value<String?> transactionId,
   Value<int> rowid,
 });
+
+final class $$BazarItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $BazarItemsTable, BazarItem> {
+  $$BazarItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) => db
+      .transactions
+      .createAlias('bazar_items__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<String>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
 
 class $$BazarItemsTableFilterComposer
     extends Composer<_$AppDatabase, $BazarItemsTable> {
@@ -8653,6 +8842,29 @@ class $$BazarItemsTableFilterComposer
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$BazarItemsTableOrderingComposer
@@ -8703,6 +8915,29 @@ class $$BazarItemsTableOrderingComposer
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$BazarItemsTableAnnotationComposer
@@ -8737,6 +8972,29 @@ class $$BazarItemsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$BazarItemsTableTableManager
@@ -8750,12 +9008,9 @@ class $$BazarItemsTableTableManager
           $$BazarItemsTableAnnotationComposer,
           $$BazarItemsTableCreateCompanionBuilder,
           $$BazarItemsTableUpdateCompanionBuilder,
-          (
-            BazarItem,
-            BaseReferences<_$AppDatabase, $BazarItemsTable, BazarItem>,
-          ),
+          (BazarItem, $$BazarItemsTableReferences),
           BazarItem,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool transactionId})
         > {
   $$BazarItemsTableTableManager(_$AppDatabase db, $BazarItemsTable table)
     : super(
@@ -8778,6 +9033,7 @@ class $$BazarItemsTableTableManager
                 Value<int?> estimate = const Value.absent(),
                 Value<bool> isDone = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> transactionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BazarItemsCompanion(
                 createdAt: createdAt,
@@ -8788,6 +9044,7 @@ class $$BazarItemsTableTableManager
                 estimate: estimate,
                 isDone: isDone,
                 sortOrder: sortOrder,
+                transactionId: transactionId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8800,6 +9057,7 @@ class $$BazarItemsTableTableManager
                 Value<int?> estimate = const Value.absent(),
                 Value<bool> isDone = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> transactionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BazarItemsCompanion.insert(
                 createdAt: createdAt,
@@ -8810,21 +9068,56 @@ class $$BazarItemsTableTableManager
                 estimate: estimate,
                 isDone: isDone,
                 sortOrder: sortOrder,
+                transactionId: transactionId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
                   e.readTable<$BazarItemsTable, BazarItem>(table),
-                  BaseReferences<_$AppDatabase, $BazarItemsTable, BazarItem>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$BazarItemsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (transactionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.transactionId,
+                        referencedTable: $$BazarItemsTableReferences
+                            ._transactionIdTable(db),
+                        referencedColumn: $$BazarItemsTableReferences
+                            ._transactionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -8839,9 +9132,9 @@ typedef $$BazarItemsTableProcessedTableManager =
       $$BazarItemsTableAnnotationComposer,
       $$BazarItemsTableCreateCompanionBuilder,
       $$BazarItemsTableUpdateCompanionBuilder,
-      (BazarItem, BaseReferences<_$AppDatabase, $BazarItemsTable, BazarItem>),
+      (BazarItem, $$BazarItemsTableReferences),
       BazarItem,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool transactionId})
     >;
 
 class $AppDatabaseManager {

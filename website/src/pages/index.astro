@@ -8,6 +8,7 @@ import AddFlow from '../components/AddFlow.astro';
 import InsightsPhone from '../components/InsightsPhone.astro';
 import Manifesto from '../components/Manifesto.astro';
 import DownloadButton from '../components/DownloadButton.astro';
+import DownloadCount from '../components/DownloadCount.astro';
 import { Image } from 'astro:assets';
 import { site, downloadAvailable } from '../config/site';
 import symbol from '../assets/brand/poyshik-symbol-on-dark.svg?raw';
@@ -91,6 +92,7 @@ const biggest = bars.indexOf(Math.max(...bars));
               See how it works
             </a>
           </div>
+          {downloadAvailable && <DownloadCount />}
           <ul class="hero__facts" data-reveal style="--d:4">
             <li>No account</li>
             <li>Works offline</li>
@@ -465,6 +467,7 @@ const biggest = bars.indexOf(Math.max(...bars));
           <div class="cta__actions">
             <DownloadButton variant="accent" />
           </div>
+          {downloadAvailable && <DownloadCount tone="dark" />}
           {!site.download.playStoreUrl && (site.download.apkArm64Url || site.download.apkUrl) && (
             <p class="cta__note">
               {site.download.apkVersion && `Version ${site.download.apkVersion} · `}
