@@ -23,7 +23,11 @@ import '../../l10n/app_localizations.dart';
 final _date = DateFormat('d MMM y, h:mm a');
 
 /// Applies restored preferences now rather than on next launch.
-Future<void> applyRestoredPreferences(WidgetRef ref) async {
+///
+/// These flows take the [ProviderContainer] (from
+/// `ProviderScope.containerOf(context)`) rather than a widget's ref: they
+/// outlast sign-in screens and rebuilds, and a widget's ref dies with it.
+Future<void> applyRestoredPreferences(ProviderContainer ref) async {
   final settings = await ref.read(settingsRepositoryProvider).getAll();
   final theme = ThemeMode.values
       .where((m) => m.name == settings[SettingKeys.themeMode])
@@ -74,7 +78,8 @@ Future<bool> confirmRestore(BuildContext context, BackupInfo info) async {
 /// password if it has one, confirm, replace. Afterwards daily backup to
 /// that account is on. Returns the number of restored transactions, or
 /// null if the user stopped somewhere along the way.
-Future<int?> restoreFromDrive(BuildContext context, WidgetRef ref) async {
+Future<int?> restoreFromDrive(BuildContext context) async {
+  final ref = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final service = ref.read(driveBackupServiceProvider);
@@ -232,11 +237,14 @@ class DriveBackupPanel extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final c = context.colors;
     final status = ref.watch(driveStatusProvider).value;
-    final service = ref.read(driveBackupServiceProvider);
+    // Actions below await Google's screens; this panel may be rebuilt as a
+    // new widget meanwhile, so they use the app's container, not `ref`.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final service = container.read(driveBackupServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) =>
         messenger.showSnackBar(SnackBar(content: Text(text)));
-    void refresh() => ref.invalidate(driveStatusProvider);
+    void refresh() => container.invalidate(driveStatusProvider);
 
     Widget text(String s, {Color? color}) => Padding(
       padding: const EdgeInsets.only(bottom: Space.lg),

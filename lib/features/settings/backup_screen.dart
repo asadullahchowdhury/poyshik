@@ -90,6 +90,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _restore() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final picked = await FilePicker.pickFile();
@@ -101,7 +102,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (!await confirmRestore(context, info)) return;
 
     final restored = await service.restore(json);
-    await applyRestoredPreferences(ref);
+    await applyRestoredPreferences(container);
     ref.invalidate(_lastBackupProvider);
 
     messenger.showSnackBar(
@@ -112,7 +113,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   Future<void> _restoreFromDrive() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final count = await restoreFromDrive(context, ref);
+    final count = await restoreFromDrive(context);
     if (count == null) return;
     ref.invalidate(_lastBackupProvider);
     messenger.showSnackBar(SnackBar(content: Text(l10n.backupRestored(count))));
@@ -167,7 +168,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             Space.huge,
           ),
           children: [
-            if (_busy) const LinearProgressIndicator(),
+            // Always in the list, so sections never shift (a shift would
+            // rebuild them mid-action).
+            SizedBox(
+              height: 4,
+              child: _busy ? const LinearProgressIndicator() : null,
+            ),
             section(l10n.driveSection, [DriveBackupPanel(run: _run)]),
             section(l10n.backupSectionBackup, [
               body(l10n.backupExplain),

@@ -108,10 +108,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      final count = await restoreFromDrive(context, ref);
+      final count = await restoreFromDrive(context);
       if (count == null) return;
-      ref.read(onboardingProvider.notifier).markDone();
+      container.read(onboardingProvider.notifier).markDone();
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.driveRestoredOn(count))),
       );
