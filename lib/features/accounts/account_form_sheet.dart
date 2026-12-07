@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
@@ -17,7 +18,7 @@ import 'accounts_repository.dart';
 
 /// Add a new account, or edit [account] when given.
 Future<void> showAccountFormSheet(BuildContext context, {Account? account}) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

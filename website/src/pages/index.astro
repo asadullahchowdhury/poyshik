@@ -9,6 +9,7 @@ import InsightsPhone from '../components/InsightsPhone.astro';
 import Manifesto from '../components/Manifesto.astro';
 import DownloadButton from '../components/DownloadButton.astro';
 import DownloadCount from '../components/DownloadCount.astro';
+import InstallHelp from '../components/InstallHelp.astro';
 import { Image } from 'astro:assets';
 import { site, downloadAvailable } from '../config/site';
 import symbol from '../assets/brand/poyshik-symbol-on-dark.svg?raw';
@@ -132,6 +133,11 @@ const jsonLd = {
             </a>
           </div>
           {downloadAvailable && <DownloadCount />}
+          {!site.download.playStoreUrl && (site.download.apkArm64Url || site.download.apkUrl) && (
+            <p class="hero__install">
+              <a href="#install">How to install</a>
+            </p>
+          )}
           <ul class="hero__facts" data-reveal style="--d:4">
             <li>No account</li>
             <li>Works offline</li>
@@ -510,8 +516,7 @@ const jsonLd = {
           {!site.download.playStoreUrl && (site.download.apkArm64Url || site.download.apkUrl) && (
             <p class="cta__note">
               {site.download.apkVersion && `Version ${site.download.apkVersion} · `}
-              Android {site.download.minAndroid}+ · direct APK. Your phone will ask you to allow
-              installs from your browser the first time.
+              Android {site.download.minAndroid}+ · direct APK.
               {site.download.apkArm64Url && site.download.apkUrl && (
                 <>
                   <br />
@@ -524,6 +529,7 @@ const jsonLd = {
               )}
             </p>
           )}
+          <InstallHelp />
         </div>
       </div>
     </section>
@@ -554,6 +560,14 @@ const jsonLd = {
     flex-wrap: wrap;
     gap: 12px;
     margin-top: 36px;
+  }
+  .hero__install {
+    margin: 10px 0 0;
+    font: 500 0.88rem/1.4 var(--font-ui);
+  }
+  .hero__install a {
+    color: var(--ink-muted);
+    text-underline-offset: 3px;
   }
   .hero__facts {
     display: flex;

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/widgets/motion.dart';
 import '../../l10n/app_localizations.dart';
@@ -17,7 +18,7 @@ import '../../l10n/app_localizations.dart';
 /// Returns the recognizer's guesses, best first (callers pick the one they
 /// understand best), or null if cancelled.
 Future<List<String>?> showVoiceSheet(BuildContext context, {String? hint}) {
-  return showModalBottomSheet<List<String>>(
+  return showAppSheet<List<String>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

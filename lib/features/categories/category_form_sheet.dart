@@ -1,8 +1,9 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/widgets/app_icons.dart';
 import '../../core/widgets/category_icon.dart';
@@ -18,7 +19,7 @@ Future<void> showCategoryFormSheet(
   required CategoryKind kind,
   Category? category,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

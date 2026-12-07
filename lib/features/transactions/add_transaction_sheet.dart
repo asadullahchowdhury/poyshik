@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/dates/periods.dart';
 import '../../core/money/amount_input.dart';
@@ -43,7 +44,7 @@ Future<String?> showAddTransactionSheet(
   EntryPrefill? prefill,
   bool startWithVoice = false,
 }) {
-  return showModalBottomSheet<String>(
+  return showAppSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -259,7 +260,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
     final title = _isTransfer
         ? (target ? l10n.txTo : l10n.txFrom)
         : (_isIncome ? l10n.txChooseAccountIncome : l10n.txChooseAccount);
-    final id = await showModalBottomSheet<String>(
+    final id = await showAppSheet<String>(
       context: context,
       builder: (_) => _AccountPicker(
         title: title,

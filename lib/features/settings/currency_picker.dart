@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/currency.dart';
 import '../../core/money/currency_provider.dart';
@@ -25,7 +26,7 @@ String currencyName(AppLocalizations l10n, AppCurrency c) => switch (c.code) {
 
 /// Lets the user pick the app currency; saves on tap.
 Future<void> showCurrencyPicker(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/dates/clock.dart';
 import '../../core/dates/periods.dart';
@@ -71,7 +72,7 @@ class _ActivityFilterBarState extends ConsumerState<ActivityFilterBar> {
     List<(T?, String, Widget?)> options,
     T? selected,
   ) {
-    return showModalBottomSheet<(T?,)>(
+    return showAppSheet<(T?,)>(
       context: context,
       isScrollControlled: true,
       builder: (context) {

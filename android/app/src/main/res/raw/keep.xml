@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources the release build must not strip. The app refers to the
+     notification icon only by name ('ic_notification' in Dart), so the
+     resource shrinker thinks it's unused; without it, reminders silently
+     fail to start in release builds. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification" />

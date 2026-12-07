@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
@@ -14,7 +15,7 @@ import 'budget_repository.dart';
 
 /// Edits the overall monthly budget, or [category]'s monthly limit.
 Future<void> showBudgetSheet(BuildContext context, {Category? category}) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

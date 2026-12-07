@@ -1,0 +1,254 @@
+---
+// Step-by-step help for installing the APK. On many phones (Xiaomi,
+// Samsung and others) tapping "Open" in Chrome's download bar does
+// nothing for an APK, and the file has to be opened from the Files app.
+import { site } from '../config/site';
+
+const url = site.download.apkArm64Url ?? site.download.apkUrl;
+const file = url ? decodeURIComponent(url.split('/').pop() ?? '') : '';
+---
+
+{url && !site.download.playStoreUrl && (
+  <details class="install" id="install">
+    <summary>
+      How to install
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M12 15.4 5.6 9 7 7.6l5 5 5-5L18.4 9 12 15.4Z" />
+      </svg>
+    </summary>
+    <ol class="install__steps">
+      <li>
+        <h3>Download</h3>
+        <p>
+          If Chrome says the file might be harmful, tap <b>Download anyway</b>. It says this for
+          every app from outside the Play Store.
+        </p>
+      </li>
+      <li>
+        <h3>Open the file</h3>
+        <p>
+          Tap <b>Open</b>. If it says <b>Can't open file</b> or nothing happens, the download is
+          fine: open your <b>Files</b> or <b>File Manager</b> app, go to <b>Downloads</b> and tap{' '}
+          <b class="install__file">{file}</b>.
+        </p>
+      </li>
+      <li>
+        <h3>Allow and install</h3>
+        <p>
+          If Android asks, allow installs from that app, go back, and tap <b>Install</b>. Still
+          blocked? In your phone's <b>Settings → Apps</b>, open <b>Files</b> (or Chrome), choose{' '}
+          <b>Install unknown apps</b> and turn it on.
+        </p>
+      </li>
+      <li>
+        <h3>Updating?</h3>
+        <p>
+          Install over the old version and your data stays. From 1.3.0, use{' '}
+          <b>Settings → About → Check for updates</b>.
+        </p>
+      </li>
+    </ol>
+  </details>
+)}
+
+<script>
+  // "How to install" links elsewhere on the page open the steps.
+  const open = () => {
+    const el = document.getElementById('install');
+    if (el instanceof HTMLDetailsElement && location.hash === '#install') el.open = true;
+  };
+  open();
+  window.addEventListener('hashchange', open);
+
+  // Replay the cards' entrance every time the steps open.
+  const details = document.getElementById('install');
+  if (details instanceof HTMLDetailsElement) {
+    const sync = () => details.classList.toggle('is-open', details.open);
+    details.addEventListener('toggle', sync);
+    sync();
+  }
+</script>
+
+<style>
+  .install {
+    margin: 28px auto 0;
+    max-width: 760px;
+    scroll-margin-top: 96px;
+    interpolate-size: allow-keywords;
+  }
+  /* Smooth open and close where the browser supports it (Chrome 131+);
+     elsewhere the steps simply appear, still with the cards' entrance. */
+  .install::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.45s var(--ease),
+      content-visibility 0.45s allow-discrete;
+  }
+  .install[open]::details-content {
+    block-size: auto;
+  }
+  .install summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid rgba(244, 238, 226, 0.22);
+    border-radius: 999px;
+    color: var(--on-forest);
+    font: 600 0.92rem/1 var(--font-ui);
+    cursor: pointer;
+    list-style: none;
+    transition:
+      background 0.2s var(--ease),
+      border-color 0.2s var(--ease);
+  }
+  .install summary::-webkit-details-marker {
+    display: none;
+  }
+  .install summary:hover {
+    background: rgba(244, 238, 226, 0.08);
+    border-color: rgba(244, 238, 226, 0.36);
+  }
+  .install summary:focus-visible {
+    outline: 2px solid var(--marigold);
+    outline-offset: 3px;
+  }
+  .install summary svg {
+    transition: transform 0.25s var(--ease);
+  }
+  .install[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  .install__steps {
+    counter-reset: step;
+    list-style: none;
+    /* Padding, not margin: the closing animation can squeeze padding,
+       but a margin would hang on and snap away on the last frame. */
+    margin: 0;
+    padding: 20px 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    text-align: left;
+  }
+  .install__steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    align-content: start;
+    padding: 18px;
+    border-radius: var(--radius-lg);
+    background: rgba(244, 238, 226, 0.06);
+    border: 1px solid rgba(244, 238, 226, 0.1);
+    transition:
+      opacity 0.25s var(--ease),
+      transform 0.25s var(--ease),
+      background 0.25s var(--ease),
+      border-color 0.25s var(--ease);
+  }
+  /* Closing: the cards fade and sink while the section folds up, instead
+     of being cut off by its shrinking edge. Later cards go first. */
+  .install:not([open]) .install__steps li {
+    opacity: 0;
+    transform: translateY(10px);
+    transition-duration: 0.22s;
+    transition-delay: calc((3 - var(--i)) * 30ms);
+  }
+  .install__steps li:hover {
+    transform: translateY(-2px);
+    background: rgba(244, 238, 226, 0.09);
+    border-color: rgba(226, 161, 59, 0.4);
+  }
+
+  /* Entrance: cards rise in one after another, numbers pop. */
+  .install.is-open .install__steps li {
+    animation: step-in 0.5s var(--ease) backwards;
+    animation-delay: calc(var(--i) * 80ms + 60ms);
+  }
+  .install.is-open .install__steps li::before {
+    animation: step-pop 0.45s var(--ease) backwards;
+    animation-delay: calc(var(--i) * 80ms + 200ms);
+  }
+  .install__steps li:nth-child(1) {
+    --i: 0;
+  }
+  .install__steps li:nth-child(2) {
+    --i: 1;
+  }
+  .install__steps li:nth-child(3) {
+    --i: 2;
+  }
+  .install__steps li:nth-child(4) {
+    --i: 3;
+  }
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes step-pop {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    70% {
+      transform: scale(1.12);
+    }
+  }
+  .install__steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--marigold);
+    color: var(--forest-deep);
+    font: 700 0.9rem/1 var(--font-ui);
+  }
+  .install__steps h3 {
+    margin: 4px 0 6px;
+    color: var(--on-forest);
+    font: 600 1rem/1.3 var(--font-ui);
+  }
+  .install__steps p {
+    margin: 0;
+    color: var(--on-forest-muted);
+    font: 0.9rem/1.55 var(--font-ui);
+  }
+  .install__steps b {
+    color: var(--on-forest);
+    font-weight: 600;
+  }
+  .install__file {
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .install::details-content,
+    .install summary,
+    .install summary svg,
+    .install__steps li {
+      transition: none;
+    }
+    .install.is-open .install__steps li,
+    .install.is-open .install__steps li::before {
+      animation: none;
+    }
+    .install__steps li:hover {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .install__steps {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

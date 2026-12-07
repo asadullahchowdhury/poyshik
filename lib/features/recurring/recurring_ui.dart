@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/dates/clock.dart';
 import '../../core/dates/periods.dart';
@@ -58,7 +59,7 @@ Future<RepeatChoice?> showRepeatSheet(
   required RepeatChoice? current,
   required TransactionType type,
 }) async {
-  final result = await showModalBottomSheet<(RepeatChoice?,)>(
+  final result = await showAppSheet<(RepeatChoice?,)>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -419,7 +420,7 @@ class RecurringScreen extends ConsumerWidget {
                               l10n.recurringBill,
                           ].join(' · '),
                           onTap: () => unawaited(
-                            showModalBottomSheet<void>(
+                            showAppSheet<void>(
                               context: context,
                               useSafeArea: true,
                               builder: (_) => _RuleActions(view: rules[i]),

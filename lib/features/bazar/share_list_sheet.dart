@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/money_format.dart';
 import '../../core/widgets/feedback.dart';
@@ -14,7 +15,7 @@ import 'bazar_repository.dart';
 /// Send the list to someone: a preview of the text, two switches, and
 /// Copy / Share (WhatsApp, Messenger, SMS… through Android's share menu).
 Future<void> showShareListSheet(BuildContext context, List<BazarItem> items) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

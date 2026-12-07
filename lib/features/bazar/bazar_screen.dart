@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
+import '../../app/sheet.dart';
 import '../../app/theme/theme.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
@@ -436,7 +437,7 @@ class _ItemTile extends ConsumerWidget {
               unawaited(repo.setDone(item.id, done: !item.isDone));
             },
             onEdit: () => unawaited(
-              showModalBottomSheet<void>(
+              showAppSheet<void>(
                 context: context,
                 isScrollControlled: true,
                 useSafeArea: true,
@@ -444,7 +445,7 @@ class _ItemTile extends ConsumerWidget {
               ),
             ),
             onPrice: () => unawaited(
-              showModalBottomSheet<void>(
+              showAppSheet<void>(
                 context: context,
                 isScrollControlled: true,
                 useSafeArea: true,
