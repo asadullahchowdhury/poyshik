@@ -12,6 +12,14 @@ abstract final class SettingKeys {
   static const onboardingDone = 'onboarding_done';
   static const currency = 'currency';
   static const language = 'language';
+
+  // Google Drive auto-backup. These describe this phone's link to Drive,
+  // so they are left out of backups and kept when one is restored.
+  static const drivePrefix = 'drive_';
+  static const driveEmail = 'drive_email';
+  static const driveLastSuccess = 'drive_last_success';
+  static const driveLastError = 'drive_last_error';
+  static const driveLastErrorAt = 'drive_last_error_at';
 }
 
 /// Small key-value store in the database, so backups include settings.
@@ -36,6 +44,9 @@ class SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: key, value: value),
       );
+
+  Future<void> remove(String key) =>
+      (_db.delete(_db.appSettings)..where((s) => s.key.equals(key))).go();
 }
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(

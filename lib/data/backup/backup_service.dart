@@ -8,6 +8,7 @@ import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
+import '../settings_repository.dart';
 
 /// Thrown when a file is not a Poyshik backup or can't be read.
 class BackupFormatException implements Exception {
@@ -56,7 +57,8 @@ class BackupService {
         for (final r in await _db.select(_db.budgets).get()) r.toJson(),
       ],
       'settings': [
-        for (final r in await _db.select(_db.appSettings).get()) r.toJson(),
+        for (final r in await _db.select(_db.appSettings).get())
+          if (!_isDeviceSetting(r.key)) r.toJson(),
       ],
       // Schema v2. Older backups simply lack these sections.
       'recurring': [
@@ -196,11 +198,25 @@ class BackupService {
     }
   }
 
+  /// Settings that belong to this phone, not to the data (the Drive link).
+  static bool _isDeviceSetting(String key) =>
+      key.startsWith(SettingKeys.drivePrefix);
+
   /// Replaces ALL data with the backup, in one transaction: if anything
-  /// fails, the current data is left untouched.
+  /// fails, the current data is left untouched. This phone's Drive link
+  /// is kept.
   Future<BackupInfo> restore(String json) async {
     final (:info, :parsed) = inspect(json);
     await _db.transaction(() async {
+      final keep = [
+        for (final s in await _db.select(_db.appSettings).get())
+          if (_isDeviceSetting(s.key)) s,
+      ];
+      final settings = [
+        for (final s in parsed.settings)
+          if (!_isDeviceSetting(s.key)) s,
+        ...keep,
+      ];
       // Children before parents (foreign keys).
       await _db.delete(_db.transactions).go();
       await _db.delete(_db.recurringRules).go();
@@ -220,7 +236,7 @@ class BackupService {
           // After transactions: a bought item may point at its expense.
           ..insertAll(_db.bazarItems, parsed.bazar)
           ..insertAll(_db.budgets, parsed.budgets)
-          ..insertAll(_db.appSettings, parsed.settings);
+          ..insertAll(_db.appSettings, settings);
       });
     });
     return info;

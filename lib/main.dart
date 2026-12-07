@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/startup_error.dart';
+import 'data/backup/drive_backup_scheduler.dart';
 import 'data/db/app_database.dart';
 import 'data/db/database_provider.dart';
 import 'data/settings_repository.dart';
@@ -35,6 +38,11 @@ Future<void> main() async {
     );
     return;
   }
+
+  // Google Drive auto-backup, if on: catch up after the first frame.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(DriveBackupScheduler.onLaunch(db)),
+  );
 
   runApp(
     ProviderScope(

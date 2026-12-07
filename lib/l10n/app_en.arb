@@ -732,5 +732,67 @@
   "updateChecksum": "The download didn't match the release, so it wasn't installed. Try again.",
   "updatePermission": "Allow Poyshik to install apps (Android asks the first time), then try again.",
   "updatePrivacy": "Only when you tap it, Poyshik asks GitHub for the latest release. Nothing about you or your data is sent.",
-  "updateFirstTime": "The first time, Android asks you to allow Poyshik to install apps. Allow it, then tap Update. Your data stays as it is."
+  "updateFirstTime": "The first time, Android asks you to allow Poyshik to install apps. Allow it, then tap Update. Your data stays as it is.",
+  "driveSection": "Google Drive",
+  "driveExplain": "Back up automatically every day to your own Google Drive, so your records are safe even if this phone is lost or broken.",
+  "driveHiddenNote": "Backups go to a private Poyshik folder in your Drive. Only Poyshik can read it; it doesn't show in your files but uses a little of your Drive storage. The newest 3 are kept.",
+  "driveTurnOn": "Back up to Google Drive",
+  "driveAccount": "Daily backup to {email}",
+  "@driveAccount": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "driveLast": "Last backed up: {date}",
+  "@driveLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "driveNever": "Not backed up yet",
+  "driveErrorSignIn": "Google needs you to sign in again before Poyshik can back up.",
+  "driveErrorNetwork": "Couldn't reach Google Drive. Poyshik will try again.",
+  "driveErrorOther": "The last backup didn't work. Poyshik will try again.",
+  "driveStale": "No backup for a few days. Open Poyshik with internet on, or tap Back up now.",
+  "driveSignInAgain": "Sign in again",
+  "driveBackupNow": "Back up now",
+  "driveBackedUp": "Backed up to Google Drive",
+  "driveTurnedOn": "Daily backup to Google Drive is on",
+  "drivePassword": "Password",
+  "drivePasswordOn": "On: needed to restore",
+  "drivePasswordOff": "Off",
+  "drivePasswordTitle": "Backup password",
+  "drivePasswordHelp": "Encrypts your Drive backups, so only someone with this password can open them. If you forget it, those backups can't be opened. Nobody, not even Poyshik, can recover it.",
+  "drivePasswordField": "Password",
+  "drivePasswordRepeat": "Repeat password",
+  "drivePasswordMismatch": "Passwords don't match",
+  "drivePasswordShort": "Use at least 6 characters",
+  "drivePasswordSave": "Save password",
+  "drivePasswordRemove": "Remove password",
+  "drivePasswordSaved": "Password set. New backups use it.",
+  "drivePasswordRemoved": "Password removed. New backups aren't encrypted.",
+  "driveRestore": "Restore from Google Drive",
+  "driveNoBackups": "No Poyshik backups in this Google account.",
+  "drivePickTitle": "Choose a backup",
+  "driveEncrypted": "Password protected",
+  "driveEnterPassword": "This backup has a password",
+  "driveWrongPassword": "Wrong password. Try again.",
+  "driveOpen": "Open",
+  "driveTurnOff": "Turn off",
+  "driveTurnOffTitle": "Turn off Google Drive backup?",
+  "driveTurnOffBody": "Poyshik will stop backing up. Backups already in your Drive stay there, and you can still restore them.",
+  "driveRestoredOn": "Restored {count} transactions. Daily backup to Google Drive is on.",
+  "@driveRestoredOn": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "welcomeRestore": "Restore from Google Drive"
 }

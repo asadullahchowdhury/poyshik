@@ -13,10 +13,13 @@ import '../../core/widgets/category_icon.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/poyshik_logo.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../data/backup/backup_service.dart';
+import '../../data/backup/drive_client.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
 import '../accounts/account_labels.dart';
 import '../accounts/accounts_repository.dart';
+import '../settings/drive_backup_ui.dart';
 import 'onboarding_service.dart';
 
 /// First launch: welcome → accounts with balances → optional budget → Home.
@@ -98,6 +101,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (mounted) context.go(Routes.home);
   }
 
+  /// A new phone: bring everything back from Google Drive instead of
+  /// setting up from scratch.
+  Future<void> _restoreFromDrive() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final count = await restoreFromDrive(context, ref);
+      if (count == null) return;
+      ref.read(onboardingProvider.notifier).markDone();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.driveRestoredOn(count))),
+      );
+      if (mounted) context.go(Routes.home);
+    } on BackupFormatException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.isNewer ? l10n.backupNewer : l10n.backupInvalid),
+        ),
+      );
+    } on DriveException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.unauthorized ? l10n.driveErrorSignIn : l10n.driveErrorNetwork,
+          ),
+        ),
+      );
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.backupFailed('$e'))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,7 +176,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _pages,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
-                  _WelcomePage(onNext: () => _go(1)),
+                  _WelcomePage(
+                    onNext: () => _go(1),
+                    onRestore: _saving
+                        ? null
+                        : () => unawaited(_restoreFromDrive()),
+                  ),
                   _AccountsPage(
                     choices: _choices,
                     onChanged: () => setState(() {}),
@@ -197,9 +241,10 @@ class _PageFrame extends StatelessWidget {
 }
 
 class _WelcomePage extends StatelessWidget {
-  const _WelcomePage({required this.onNext});
+  const _WelcomePage({required this.onNext, required this.onRestore});
 
   final VoidCallback onNext;
+  final VoidCallback? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -232,6 +277,12 @@ class _WelcomePage extends StatelessWidget {
           label: l10n.welcomeStart,
           tone: ButtonTone.accent,
           onPressed: onNext,
+        ),
+        const SizedBox(height: Space.xs),
+        TextButton.icon(
+          onPressed: onRestore,
+          icon: const Icon(Icons.cloud_download_rounded, size: 18),
+          label: Text(l10n.welcomeRestore),
         ),
       ],
       children: [

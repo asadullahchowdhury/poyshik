@@ -10,16 +10,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/theme.dart';
-import '../../app/theme/theme_mode_provider.dart';
-import '../../core/dates/week_start_provider.dart';
-import '../../core/locale/language_provider.dart';
-import '../../core/money/currency.dart';
-import '../../core/money/currency_provider.dart';
 import '../../core/widgets/poyshik_card.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../data/backup/backup_service.dart';
+import '../../data/backup/drive_client.dart';
 import '../../data/settings_repository.dart';
 import '../../l10n/app_localizations.dart';
+import 'drive_backup_ui.dart';
 
 final _lastBackupProvider = FutureProvider<DateTime?>((ref) async {
   final raw = await ref
@@ -54,6 +51,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await action();
+    } on DriveException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.unauthorized ? l10n.driveErrorSignIn : l10n.driveErrorNetwork,
+          ),
+        ),
+      );
     } on BackupFormatException catch (e) {
       messenger.showSnackBar(
         SnackBar(
@@ -93,56 +98,24 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final service = ref.read(backupServiceProvider);
     final info = service.inspect(json).info; // validates before asking
     if (!mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.backupConfirmTitle),
-        content: Text(
-          l10n.backupConfirmBody(
-            DateFormat('d MMM y, h:mm a').format(info.createdAt),
-            info.accounts,
-            info.categories,
-            info.transactions,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.backupCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: context.colors.expense,
-            ),
-            child: Text(l10n.backupConfirmAction),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    if (!await confirmRestore(context, info)) return;
 
     final restored = await service.restore(json);
-    // Apply restored preferences now rather than on next launch.
-    final settings = await ref.read(settingsRepositoryProvider).getAll();
-    final theme = ThemeMode.values
-        .where((m) => m.name == settings[SettingKeys.themeMode])
-        .firstOrNull;
-    if (theme != null) ref.read(themeModeProvider.notifier).set(theme);
-    final week = int.tryParse(settings[SettingKeys.weekStart] ?? '');
-    if (week != null) ref.read(weekStartProvider.notifier).set(week);
-    ref
-        .read(currencyProvider.notifier)
-        .set(currencyFor(settings[SettingKeys.currency]));
-    ref
-        .read(languageProvider.notifier)
-        .set(AppLanguage.fromSetting(settings[SettingKeys.language]));
+    await applyRestoredPreferences(ref);
     ref.invalidate(_lastBackupProvider);
 
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.backupRestored(restored.transactions))),
     );
+  }
+
+  Future<void> _restoreFromDrive() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final count = await restoreFromDrive(context, ref);
+    if (count == null) return;
+    ref.invalidate(_lastBackupProvider);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.backupRestored(count))));
   }
 
   Future<void> _exportCsv() async {
@@ -195,6 +168,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ),
           children: [
             if (_busy) const LinearProgressIndicator(),
+            section(l10n.driveSection, [DriveBackupPanel(run: _run)]),
             section(l10n.backupSectionBackup, [
               body(l10n.backupExplain),
               Row(
@@ -231,6 +205,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 onPressed: () => unawaited(_run(_restore)),
                 icon: const Icon(Icons.settings_backup_restore_rounded),
                 label: Text(l10n.backupRestorePick),
+              ),
+              const SizedBox(height: Space.sm),
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_run(_restoreFromDrive)),
+                icon: const Icon(Icons.cloud_download_rounded),
+                label: Text(l10n.driveRestore),
               ),
             ]),
             section(l10n.backupSectionExport, [

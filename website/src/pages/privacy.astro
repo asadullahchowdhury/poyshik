@@ -4,13 +4,15 @@ import { site } from '../config/site';
 ---
 
 <LegalPage title="Privacy policy" draft={false}>
-  <p class="updated">Last updated: 3 December 2026</p>
+  <p class="updated">Last updated: 7 December 2026</p>
 
   <h2>In short</h2>
   <p>
     Poyshik keeps your money records on your phone. There are no accounts, no ads and no analytics.
     We don't collect, sell or share your personal data. Poyshik itself goes online only when you ask
-    it to check for an update. Voice entry may use your phone's speech service, as explained below.
+    it to check for an update, or when you turn on Google Drive backup, which sends your backups to
+    your own Google Drive and nowhere else. Voice entry may use your phone's speech service, as
+    explained below.
   </p>
 
   <h2>What the app stores, and where</h2>
@@ -47,7 +49,7 @@ import { site } from '../config/site';
     or your data is sent with the request.
   </p>
 
-  <h2>Backups and exports</h2>
+  <h2>Backup files and exports</h2>
   <p>
     Backup (JSON) and CSV files are created only when you ask for them. They go wherever you send
     them through Android's share sheet, such as your files, Google Drive or a messaging app. Treat
@@ -57,6 +59,40 @@ import { site } from '../config/site';
     If you have turned on Android's own backup to your Google account, Android may include Poyshik's
     data in it, so it can come back when you set up a new phone. That backup is made and stored by
     Android and Google, not by us. You can turn it off in your phone's settings.
+  </p>
+
+  <h2>Google Drive backup</h2>
+  <p>
+    Google Drive backup is off until you turn it on. When you do, you sign in with your Google
+    account and allow Poyshik one permission: to store its own data in a hidden app folder in your
+    Drive. Poyshik can't see, open or change any of your other Drive files.
+  </p>
+  <p>
+    Once a day, and when you tap “Back up now”, the app makes a backup of everything it stores (the
+    same as a backup file) and uploads it straight from your phone to that folder. It keeps the
+    newest three and deletes older ones. The backups are stored by Google under
+    <a href="https://policies.google.com/privacy">Google's privacy policy</a> and use a little of
+    your Drive storage. They are never sent to us, and we can't access them.
+  </p>
+  <p>
+    If you set a backup password, each backup is encrypted on your phone (AES-256) before it is
+    uploaded, so it can only be opened with that password. The password itself isn't stored; a key
+    made from it is kept in Android's encrypted storage on your phone so daily backups can run. We
+    can't recover a forgotten password, and neither can Google.
+  </p>
+  <p>
+    You can turn it off at any time in Poyshik's Backup screen. To delete the backups from Drive,
+    open Google Drive's settings, go to Manage apps, find Poyshik and choose to delete its hidden
+    app data, or remove Poyshik's access in your
+    <a href="https://myaccount.google.com/connections">Google account's connections</a>.
+  </p>
+  <p>
+    Poyshik's use and transfer of information received from Google APIs adheres to the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">
+      Google API Services User Data Policy
+    </a>
+    , including the Limited Use requirements. That information is used only to store and restore
+    your backups.
   </p>
 
   <h2>Analytics, ads and tracking</h2>
@@ -84,7 +120,7 @@ import { site } from '../config/site';
   <p>
     You're in control. Delete any entry in the app, or remove everything by clearing the app's
     storage or uninstalling it. That permanently deletes the data on your phone. Backup files you
-    saved elsewhere are not affected.
+    saved elsewhere, and Google Drive backups, are not affected; see above for deleting those.
   </p>
 
   <h2>Changes to this policy</h2>
