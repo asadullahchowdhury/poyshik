@@ -54,6 +54,13 @@ android {
         }
     }
 
+    // Release builds run Android lint over every plugin first; its Java
+    // parser crashes on image_picker_android (a lint bug, not ours). The
+    // check only reports problems, it doesn't change the APK.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         debug {
             // Installs side by side with the release app, so development builds

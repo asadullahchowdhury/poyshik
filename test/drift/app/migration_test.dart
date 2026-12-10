@@ -107,4 +107,63 @@ void main() {
     expect(await db.select(db.bazarItems).get(), isEmpty);
     await db.close();
   });
+
+  test('v3 data survives the upgrade to v4 untouched', () async {
+    // An install with real data: every v3 table has a row, including a
+    // bazar item linked to its expense and settings like the Drive link.
+    final schema = await verifier.schemaAt(3);
+    const now = '2026-12-01T10:00:00.000';
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO accounts (id, name, type, icon, opening_balance, '
+        "created_at, updated_at) VALUES ('a1', 'Cash', 'cash', 'cash', 150000, "
+        "'$now', '$now')",
+      )
+      ..execute(
+        'INSERT INTO categories (id, name, kind, icon, created_at, updated_at) '
+        "VALUES ('c1', 'Food', 'expense', 'food', '$now', '$now')",
+      )
+      ..execute(
+        'INSERT INTO transactions (id, type, amount, account_id, category_id, '
+        "occurred_at, note, created_at, updated_at) VALUES ('t1', 'expense', "
+        "32050, 'a1', 'c1', '$now', 'Bazar', '$now', '$now')",
+      )
+      ..execute(
+        'INSERT INTO budgets (id, amount, created_at, updated_at) '
+        "VALUES ('b1', 2000000, '$now', '$now')",
+      )
+      ..execute(
+        'INSERT INTO bazar_items (id, name, is_done, transaction_id, '
+        "created_at, updated_at) VALUES ('i1', 'Rice', 1, 't1', '$now', '$now')",
+      )
+      ..execute(
+        'INSERT INTO quick_templates (id, type, amount, category_id, '
+        "created_at, updated_at) VALUES ('q1', 'expense', 5000, 'c1', '$now', "
+        "'$now')",
+      )
+      ..execute(
+        'INSERT INTO recurring_rules (id, type, amount, account_id, '
+        'category_id, frequency, start_date, next_due, created_at, '
+        "updated_at) VALUES ('r1', 'expense', 1500000, 'a1', 'c1', 'monthly', "
+        "'$now', '$now', '$now', '$now')",
+      )
+      ..execute(
+        "INSERT INTO app_settings (key, value) VALUES ('currency', 'BDT'), "
+        "('drive_email', 'someone@example.com')",
+      );
+
+    final db = AppDatabase(schema.newConnection());
+    final tx = await db.select(db.transactions).getSingle();
+    expect((tx.id, tx.amount, tx.note), ('t1', 32050, 'Bazar'));
+    expect((await db.select(db.accounts).getSingle()).openingBalance, 150000);
+    expect((await db.select(db.categories).getSingle()).name, 'Food');
+    expect((await db.select(db.budgets).getSingle()).amount, 2000000);
+    expect((await db.select(db.bazarItems).getSingle()).transactionId, 't1');
+    expect((await db.select(db.quickTemplates).getSingle()).amount, 5000);
+    expect((await db.select(db.recurringRules).getSingle()).amount, 1500000);
+    expect(await db.select(db.appSettings).get(), hasLength(2));
+    // The only change: an empty receipts table.
+    expect(await db.select(db.receipts).get(), isEmpty);
+    await db.close();
+  });
 }

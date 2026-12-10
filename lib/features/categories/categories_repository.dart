@@ -22,6 +22,10 @@ class CategoriesRepository {
         .watch();
   }
 
+  Stream<Category?> watchOne(String id) => (_db.select(
+    _db.categories,
+  )..where((c) => c.id.equals(id))).watchSingleOrNull();
+
   Future<Category> create({
     required String name,
     required CategoryKind kind,
@@ -100,3 +104,7 @@ final categoryListProvider =
           .watch(categoriesRepositoryProvider)
           .watch(q.kind, archived: q.archived),
     );
+
+final categoryProvider = StreamProvider.family<Category?, String>(
+  (ref, id) => ref.watch(categoriesRepositoryProvider).watchOne(id),
+);

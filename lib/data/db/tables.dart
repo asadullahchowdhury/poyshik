@@ -1,8 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-// Schema v3 (v2 added favourites, recurring rules and the bazar list;
-// v3 links bought bazar items to the expense they were logged in).
+// Schema v4 (v2 added favourites, recurring rules and the bazar list;
+// v3 links bought bazar items to the expense they were logged in;
+// v4 adds receipts: photos of bills, kept on the phone).
 // Conventions:
 // - Money columns are INTEGER poisha (never REAL).
 // - IDs are UUID v4 text, so data can be merged or synced later.
@@ -225,5 +226,40 @@ class BazarItems extends Table with _Timestamps {
   @override
   List<String> get customConstraints => [
     'CHECK (estimate IS NULL OR estimate > 0)',
+  ];
+}
+
+/// A photo of a bill or receipt (রশিদ), with a note (v4). The photo is a
+/// file in the app's private storage on the phone ([fileName] inside the
+/// receipts folder); only this row goes into backups.
+@DataClassName('Receipt')
+@TableIndex(name: 'idx_receipts_issued_at', columns: {#issuedAt})
+class Receipts extends Table with _Timestamps {
+  TextColumn get id => text().clientDefault(newId)();
+
+  /// File name only, never a full path: the app's folder can move.
+  TextColumn get fileName => text().withLength(min: 1, max: 80)();
+  TextColumn get note => text().nullable().withLength(max: 500)();
+
+  /// The bill's date (defaults to when it was added).
+  DateTimeColumn get issuedAt => dateTime()();
+
+  /// Total on the bill in poisha, if the user noted it.
+  IntColumn get amount => integer().nullable()();
+
+  /// The expense this receipt belongs to. Deleting the expense keeps the
+  /// receipt, unlinked.
+  TextColumn get transactionId => text().nullable().references(
+    Transactions,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (amount IS NULL OR amount > 0)',
   ];
 }

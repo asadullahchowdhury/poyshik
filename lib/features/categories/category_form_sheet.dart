@@ -116,9 +116,11 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                 children: [
                   CategoryIcon(icon: AppIcons.of(_icon), color: color),
                   const SizedBox(width: Space.md),
-                  Text(
-                    _isEdit ? l10n.categoryEdit : l10n.categoryNew,
-                    style: AppType.titleLarge.copyWith(color: c.ink),
+                  Flexible(
+                    child: Text(
+                      _isEdit ? l10n.categoryEdit : l10n.categoryNew,
+                      style: AppType.titleLarge.copyWith(color: c.ink),
+                    ),
                   ),
                 ],
               ),

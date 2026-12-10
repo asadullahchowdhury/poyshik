@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:ota_update/ota_update.dart';
@@ -35,6 +34,9 @@ class _UpdateSectionState extends State<UpdateSection> {
   AppUpdate? _update;
   int _progress = 0;
   String? _error;
+
+  /// Short technical detail under the message ("HTTP 403").
+  String? _errorDetail;
   StreamSubscription<OtaEvent>? _download;
 
   @override
@@ -48,6 +50,7 @@ class _UpdateSectionState extends State<UpdateSection> {
     setState(() {
       _phase = _Phase.checking;
       _error = null;
+      _errorDetail = null;
     });
     try {
       final update = await widget.service.check();
@@ -58,11 +61,18 @@ class _UpdateSectionState extends State<UpdateSection> {
       });
     } on Object catch (e) {
       if (!mounted) return;
+      final problem = classifyUpdateError(e);
       setState(() {
         _phase = _Phase.failed;
-        _error = e is SocketException || e is TimeoutException
-            ? l10n.updateOffline
-            : l10n.updateCheckFailed;
+        _error = switch (problem.problem) {
+          UpdateProblem.offline => l10n.updateOffline,
+          UpdateProblem.slow => l10n.updateSlow,
+          UpdateProblem.busy => l10n.updateBusy,
+          UpdateProblem.secure => l10n.updateSecure,
+          UpdateProblem.server => l10n.updateServer,
+          UpdateProblem.unexpected => l10n.updateUnexpected,
+        };
+        _errorDetail = problem.detail;
       });
     }
   }
@@ -142,6 +152,9 @@ class _UpdateSectionState extends State<UpdateSection> {
       _Phase.failed => _Line(
         icon: Icon(Icons.error_outline_rounded, size: 20, color: c.expense),
         text: _error ?? l10n.updateCheckFailed,
+        detail: _errorDetail == null
+            ? null
+            : l10n.updateErrorDetail(_errorDetail!),
       ),
       _Phase.available || _Phase.downloading || _Phase.installing =>
         update == null
@@ -198,10 +211,11 @@ class _UpdateSectionState extends State<UpdateSection> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({required this.icon, required this.text});
+  const _Line({required this.icon, required this.text, this.detail});
 
   final Widget icon;
   final String text;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +226,19 @@ class _Line extends StatelessWidget {
         icon,
         const SizedBox(width: Space.sm),
         Expanded(
-          child: Text(text, style: AppType.label.copyWith(color: c.inkMuted)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text, style: AppType.label.copyWith(color: c.inkMuted)),
+              if (detail != null) ...[
+                const SizedBox(height: 2),
+                SelectableText(
+                  detail!,
+                  style: AppType.caption.copyWith(color: c.inkSubtle),
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -274,7 +300,11 @@ class _Available extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onInstall,
                 icon: const Icon(Icons.download_rounded),
-                label: Text(l10n.updateInstall(mb)),
+                label: Text(
+                  update.sizeBytes > 0
+                      ? l10n.updateInstall(mb)
+                      : l10n.updateInstallNoSize,
+                ),
               ),
             )
           else ...[

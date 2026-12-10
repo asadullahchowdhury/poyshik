@@ -70,6 +70,10 @@ class BackupService {
       'bazar': [
         for (final r in await _db.select(_db.bazarItems).get()) r.toJson(),
       ],
+      // Schema v4: receipt details. The photos stay on the phone.
+      'receipts': [
+        for (final r in await _db.select(_db.receipts).get()) r.toJson(),
+      ],
     };
     return const JsonEncoder.withIndent(' ').convert({
       'format': format,
@@ -133,6 +137,10 @@ class BackupService {
       recurring: rows('recurring', RecurringRule.fromJson),
       favourites: rows('favourites', QuickTemplate.fromJson),
       bazar: rows('bazar', BazarItem.fromJson),
+      // Null for backups made before receipts existed.
+      receipts: data.containsKey('receipts')
+          ? rows('receipts', Receipt.fromJson)
+          : null,
     );
     _checkReferences(parsed);
     final createdAt =
@@ -160,7 +168,8 @@ class BackupService {
         !unique(p.budgets.map((b) => b.id)) ||
         !unique(p.recurring.map((r) => r.id)) ||
         !unique(p.favourites.map((f) => f.id)) ||
-        !unique(p.bazar.map((b) => b.id))) {
+        !unique(p.bazar.map((b) => b.id)) ||
+        !unique((p.receipts ?? const <Receipt>[]).map((r) => r.id))) {
       throw const BackupFormatException('Duplicate rows');
     }
     final ruleIds = {for (final r in p.recurring) r.id};
@@ -175,6 +184,11 @@ class BackupService {
     for (final b in p.bazar) {
       if (b.transactionId != null && !txIds.contains(b.transactionId)) {
         throw const BackupFormatException('Broken bazar link');
+      }
+    }
+    for (final r in p.receipts ?? const <Receipt>[]) {
+      if (r.transactionId != null && !txIds.contains(r.transactionId)) {
+        throw const BackupFormatException('Broken receipt link');
       }
     }
     for (final f in p.favourites) {
@@ -217,7 +231,20 @@ class BackupService {
           if (!_isDeviceSetting(s.key)) s,
         ...keep,
       ];
+      // A backup from before receipts existed says nothing about them, so
+      // the receipts on this phone are kept (their photos are here too);
+      // links to expenses that the backup doesn't have are cleared.
+      final txIds = {for (final t in parsed.transactions) t.id};
+      final receipts =
+          parsed.receipts ??
+          [
+            for (final r in await _db.select(_db.receipts).get())
+              txIds.contains(r.transactionId)
+                  ? r
+                  : r.copyWith(transactionId: const Value(null)),
+          ];
       // Children before parents (foreign keys).
+      await _db.delete(_db.receipts).go();
       await _db.delete(_db.transactions).go();
       await _db.delete(_db.recurringRules).go();
       await _db.delete(_db.quickTemplates).go();
@@ -235,6 +262,7 @@ class BackupService {
           ..insertAll(_db.transactions, parsed.transactions)
           // After transactions: a bought item may point at its expense.
           ..insertAll(_db.bazarItems, parsed.bazar)
+          ..insertAll(_db.receipts, receipts)
           ..insertAll(_db.budgets, parsed.budgets)
           ..insertAll(_db.appSettings, settings);
       });
@@ -306,6 +334,7 @@ typedef _Parsed = ({
   List<RecurringRule> recurring,
   List<QuickTemplate> favourites,
   List<BazarItem> bazar,
+  List<Receipt>? receipts,
 });
 
 final backupServiceProvider = Provider<BackupService>(

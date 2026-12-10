@@ -119,9 +119,9 @@ class ActivityScreen extends ConsumerWidget {
                           ? Reveal(
                               key: ValueKey(group.day),
                               index: i,
-                              child: _DaySection(group: group),
+                              child: DaySection(group: group),
                             )
-                          : _DaySection(group: group);
+                          : DaySection(group: group);
                     },
                   ),
                 );
@@ -134,8 +134,9 @@ class ActivityScreen extends ConsumerWidget {
   }
 }
 
-class _DaySection extends ConsumerWidget {
-  const _DaySection({required this.group});
+/// One day of entries: tap to edit, swipe to delete (with undo).
+class DaySection extends ConsumerWidget {
+  const DaySection({super.key, required this.group});
 
   final DayGroup group;
 

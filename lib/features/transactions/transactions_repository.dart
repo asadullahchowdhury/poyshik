@@ -99,18 +99,36 @@ class TransactionsRepository {
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  /// Deletes and returns the row, so the caller can offer undo.
+  /// Receipts unlinked by [delete], so [restore] can link them again.
+  final _unlinkedReceipts = <String, List<String>>{};
+
+  /// Deletes and returns the row, so the caller can offer undo. Its
+  /// receipts stay, unlinked.
   Future<TransactionRecord?> delete(String id) async {
     final row = await byId(id);
     if (row != null) {
+      final receipts = await (_db.select(
+        _db.receipts,
+      )..where((r) => r.transactionId.equals(id))).get();
+      if (receipts.isNotEmpty) {
+        _unlinkedReceipts[id] = [for (final r in receipts) r.id];
+      }
       await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
     }
     return row;
   }
 
-  /// Puts back a row removed by [delete] (same id and timestamps).
-  Future<void> restore(TransactionRecord row) =>
-      _db.into(_db.transactions).insert(row);
+  /// Puts back a row removed by [delete] (same id and timestamps), with
+  /// its receipts.
+  Future<void> restore(TransactionRecord row) => _db.transaction(() async {
+    await _db.into(_db.transactions).insert(row);
+    final receipts = _unlinkedReceipts.remove(row.id);
+    if (receipts != null) {
+      await (_db.update(_db.receipts)
+            ..where((r) => r.id.isIn(receipts) & r.transactionId.isNull()))
+          .write(ReceiptsCompanion(transactionId: Value(row.id)));
+    }
+  });
 
   /// The joins every list and summary query shares: the source account,
   /// the destination account (transfers) and the category.
@@ -236,15 +254,26 @@ class TransactionsRepository {
   Future<List<Category>> categoriesByUsage(CategoryKind kind) =>
       watchCategoriesByUsage(kind).first;
 
+  /// Categories for the picker, the ones used lately first: by uses in
+  /// the last 90 days, then by all-time uses, then the user's own order.
+  /// So a new habit (a gym, a new bazar) moves up within weeks instead of
+  /// waiting behind years of old entries.
   Stream<List<Category>> watchCategoriesByUsage(CategoryKind kind) {
+    final since = DateTime.now().subtract(const Duration(days: 90));
     return _db
         .customSelect(
           'SELECT c.* FROM categories c '
-          'LEFT JOIN (SELECT category_id, COUNT(*) AS uses FROM transactions '
-          'GROUP BY category_id) u ON u.category_id = c.id '
+          'LEFT JOIN (SELECT category_id, COUNT(*) AS uses, '
+          'SUM(julianday(occurred_at) >= julianday(?)) AS recent '
+          'FROM transactions GROUP BY category_id) u '
+          'ON u.category_id = c.id '
           'WHERE c.kind = ? AND c.is_archived = 0 '
-          'ORDER BY COALESCE(u.uses, 0) DESC, c.sort_order',
-          variables: [Variable.withString(kind.name)],
+          'ORDER BY COALESCE(u.recent, 0) DESC, COALESCE(u.uses, 0) DESC, '
+          'c.sort_order',
+          variables: [
+            Variable<DateTime>(since),
+            Variable.withString(kind.name),
+          ],
           readsFrom: {_db.categories, _db.transactions},
         )
         .watch()

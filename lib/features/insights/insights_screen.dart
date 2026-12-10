@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -20,6 +22,7 @@ import '../../core/widgets/poyshik_card.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
 import '../categories/category_label.dart';
+import '../categories/category_screen.dart';
 import '../home/summary_repository.dart';
 import 'insights_logic.dart';
 
@@ -89,7 +92,11 @@ class InsightsScreen extends ConsumerWidget {
                 _HighlightsCard(insights: insights, kind: period.kind),
               _DailyBarsCard(daily: daily, kind: period.kind, now: now),
               if (categories.isNotEmpty)
-                _CategoryDonutCard(categories: categories, spent: spent),
+                _CategoryDonutCard(
+                  categories: categories,
+                  spent: spent,
+                  month: range.start,
+                ),
             ].indexed) ...[
               if (i > 0) const SizedBox(height: Space.md),
               Reveal(
@@ -458,10 +465,17 @@ class _DailyBarsCard extends StatelessWidget {
 }
 
 class _CategoryDonutCard extends StatefulWidget {
-  const _CategoryDonutCard({required this.categories, required this.spent});
+  const _CategoryDonutCard({
+    required this.categories,
+    required this.spent,
+    required this.month,
+  });
 
   final List<CategoryTotal> categories;
   final Money spent;
+
+  /// Where the period starts; a category's page opens on that month.
+  final DateTime month;
 
   @override
   State<_CategoryDonutCard> createState() => _CategoryDonutCardState();
@@ -547,37 +561,48 @@ class _CategoryDonutCardState extends State<_CategoryDonutCard> {
           ),
           const SizedBox(height: Space.lg),
           for (var i = 0; i < cats.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.md),
-              child: Row(
-                children: [
-                  CategoryIcon(
-                    icon: AppIcons.of(cats[i].category.icon),
-                    color: PoyshikColors
-                        .categoryPalette[cats[i].category.colorIndex],
-                    size: 34,
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Text(
-                      cats[i].category.label(l10n),
-                      style: AppType.label.copyWith(
-                        color: c.ink,
-                        fontWeight: FontWeight.w600,
+            InkWell(
+              borderRadius: BorderRadius.circular(Radii.sm),
+              onTap: () => unawaited(
+                openCategory(context, cats[i].category.id, month: widget.month),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                child: Row(
+                  children: [
+                    CategoryIcon(
+                      icon: AppIcons.of(cats[i].category.icon),
+                      color: PoyshikColors
+                          .categoryPalette[cats[i].category.colorIndex],
+                      size: 34,
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Text(
+                        cats[i].category.label(l10n),
+                        style: AppType.label.copyWith(
+                          color: c.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    sum <= 0
-                        ? ''
-                        : MoneyFormat.digits(
-                            '${(cats[i].total.minor * 100 / sum).round()}%',
-                          ),
-                    style: AppType.caption.copyWith(color: c.inkMuted),
-                  ),
-                  const SizedBox(width: Space.md),
-                  AmountText(cats[i].total, size: AmountSize.small),
-                ],
+                    Text(
+                      sum <= 0
+                          ? ''
+                          : MoneyFormat.digits(
+                              '${(cats[i].total.minor * 100 / sum).round()}%',
+                            ),
+                      style: AppType.caption.copyWith(color: c.inkMuted),
+                    ),
+                    const SizedBox(width: Space.md),
+                    AmountText(cats[i].total, size: AmountSize.small),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: c.inkSubtle,
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

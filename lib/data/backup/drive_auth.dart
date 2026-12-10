@@ -42,6 +42,7 @@ class SecureKeyStore implements KeyStore {
       return null;
     }
   }
+
   @override
   Future<void> write(String value) => _storage.write(key: _name, value: value);
   @override

@@ -97,6 +97,41 @@ void main() {
     expect(list.every((c) => c.kind == CategoryKind.expense), isTrue);
   });
 
+  test('categories used lately come before ones used long ago', () async {
+    final cash = await cashId();
+    final health = await cat('health');
+    final transport = await cat('transport');
+    final now = DateTime.now();
+    // Lots of health a year ago, a little transport this week.
+    for (var i = 0; i < 5; i++) {
+      await repo.add((
+        type: TransactionType.expense,
+        amount: const Money.taka(10),
+        accountId: cash,
+        categoryId: health.id,
+        toAccountId: null,
+        occurredAt: now.subtract(Duration(days: 365 + i)),
+        note: null,
+      ));
+    }
+    await repo.add((
+      type: TransactionType.expense,
+      amount: const Money.taka(10),
+      accountId: cash,
+      categoryId: transport.id,
+      toAccountId: null,
+      occurredAt: now.subtract(const Duration(days: 2)),
+      note: null,
+    ));
+
+    final list = await repo.watchCategoriesByUsage(CategoryKind.expense).first;
+    expect(list.take(3).map((c) => c.systemKey), [
+      'transport', // used lately
+      'health', // used more, but long ago
+      'food', // never used: the user's own order
+    ]);
+  });
+
   test('delete then restore brings the same row back', () async {
     final cash = await cashId();
     final food = await cat('food');

@@ -52,6 +52,11 @@ class MoreScreen extends StatelessWidget {
                 label: l10n.moreRecurring,
                 onTap: () => context.go(Routes.recurring),
               ),
+              _Item(
+                icon: Icons.receipt_long_rounded,
+                label: l10n.receiptsTitle,
+                onTap: () => context.go(Routes.receipts),
+              ),
             ],
           ),
           const SizedBox(height: Space.lg),

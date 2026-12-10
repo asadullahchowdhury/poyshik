@@ -62,6 +62,28 @@ class SummaryRepository {
         );
   }
 
+  /// (time, amount) of every entry in one category within [range].
+  Stream<List<(DateTime, Money)>> watchCategoryEntries(
+    String categoryId,
+    DateRange range,
+  ) {
+    final t = _db.transactions;
+    return (_db.selectOnly(t)
+          ..addColumns([t.occurredAt, t.amount])
+          ..where(
+            t.categoryId.equals(categoryId) &
+                t.occurredAt.isBiggerOrEqualValue(range.start) &
+                t.occurredAt.isSmallerThanValue(range.end),
+          ))
+        .watch()
+        .map(
+          (rows) => [
+            for (final r in rows)
+              (r.read(t.occurredAt)!, Money(r.read(t.amount)!)),
+          ],
+        );
+  }
+
   /// Biggest categories of [type] in [range], largest first.
   Stream<List<CategoryTotal>> watchCategoryTotals(
     DateRange range, {
@@ -128,3 +150,14 @@ int? percentChange(Money current, Money previous) {
   if (!previous.isPositive) return null;
   return (((current.minor - previous.minor) * 100) / previous.minor).round();
 }
+
+/// Entries of one category in a range (the category page's months).
+final categoryEntriesProvider =
+    StreamProvider.family<
+      List<(DateTime, Money)>,
+      ({String categoryId, DateRange range})
+    >(
+      (ref, q) => ref
+          .watch(summaryRepositoryProvider)
+          .watchCategoryEntries(q.categoryId, q.range),
+    );

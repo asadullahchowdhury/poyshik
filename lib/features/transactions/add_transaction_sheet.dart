@@ -26,6 +26,7 @@ import '../accounts/accounts_repository.dart';
 import '../categories/category_form_sheet.dart';
 import '../categories/category_label.dart';
 import '../favourites/favourites_repository.dart';
+import '../receipts/receipts_ui.dart';
 import '../recurring/recurring_repository.dart';
 import '../recurring/recurring_ui.dart';
 import '../voice/voice_parser.dart';
@@ -563,6 +564,12 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
                 ),
                 style: AppType.body.copyWith(color: c.ink),
               ),
+            ],
+            // Editing an expense: its receipts, and attaching one.
+            if (_isEdit &&
+                widget.existing!.type == TransactionType.expense) ...[
+              const SizedBox(height: Space.sm),
+              ExpenseReceipts(expense: widget.existing!),
             ],
             const SizedBox(height: Space.lg),
             Numpad(

@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import 'categories_repository.dart';
 import 'category_form_sheet.dart';
 import 'category_label.dart';
+import 'category_screen.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -149,9 +150,8 @@ class _CategoryRow extends StatelessWidget {
       color: c.background,
       child: InkWell(
         borderRadius: BorderRadius.circular(Radii.md),
-        onTap: () => unawaited(
-          showCategoryFormSheet(context, kind: kind, category: category),
-        ),
+        // Its page (spending, entries); editing is the pencil there.
+        onTap: () => unawaited(openCategory(context, category.id)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(

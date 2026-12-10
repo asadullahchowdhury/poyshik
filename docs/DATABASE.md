@@ -23,7 +23,7 @@ and existing backup files working.
 1. Edit `tables.dart` and bump `schemaVersion` in `app_database.dart`.
 2. `dart run build_runner build`
 3. `dart run drift_dev make-migrations`: snapshots the new schema into
-   `drift_schemas/app/`, regenerates `lib/data/db/schema_versions.dart` and
+   `drift_schemas/app/`, regenerates `lib/data/db/app_database.steps.dart` and
    the helpers in `test/drift/app/generated/`.
 4. In `app_database.dart`, pass the new `fromXToY` step to `stepByStep(...)`.
 5. Add a data check to `test/drift/app/migration_test.dart` (rows written at

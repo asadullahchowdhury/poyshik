@@ -794,5 +794,86 @@
       }
     }
   },
-  "welcomeRestore": "Restore from Google Drive"
+  "welcomeRestore": "Restore from Google Drive",
+  "receiptsTitle": "Receipts",
+  "receiptsEmptyTitle": "Keep your bills safe",
+  "receiptsEmptyBody": "Take a photo of a bill or cash memo and add a note. Find it any time, and link it to the expense it belongs to.",
+  "receiptsAdd": "Add receipt",
+  "receiptsCamera": "Take a photo",
+  "receiptsGallery": "Choose from gallery",
+  "receiptsSearch": "Search notes or amounts",
+  "receiptsNoMatch": "No receipts match.",
+  "receiptsPhotosNote": "Photos are kept only on this phone, in Poyshik's private storage. Backups include each receipt's note, date and amount, but not the photo.",
+  "receiptNew": "New receipt",
+  "receiptEdit": "Edit receipt",
+  "receiptNote": "Note",
+  "receiptNoteHint": "What's this bill for?",
+  "receiptDate": "Bill date",
+  "receiptAmount": "Amount on the bill (optional)",
+  "receiptLink": "Link to an expense",
+  "receiptNoLink": "Not linked to an expense",
+  "receiptUnlink": "Unlink",
+  "receiptPickExpense": "Which expense is it for?",
+  "receiptNoExpenses": "No expenses within a few weeks of this date.",
+  "receiptSave": "Save receipt",
+  "receiptDeleteTitle": "Delete this receipt?",
+  "receiptDeleteBody": "Its photo and note are deleted from this phone. A linked expense is not affected.",
+  "receiptDeleted": "Receipt deleted",
+  "receiptShare": "Share",
+  "receiptMissingPhoto": "The photo isn't on this phone. Backups keep the note, not the photo.",
+  "receiptUntitled": "Receipt",
+  "receiptPhotoFailed": "Couldn't open that photo.",
+  "receiptsAttach": "Attach receipt",
+  "receiptsOnExpense": "Receipts",
+  "receiptCount": "{count, plural, =1{1 receipt} other{{count} receipts}}",
+  "@receiptCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryPageSpent": "Spent in {month}",
+  "@categoryPageSpent": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryPageEarned": "Earned in {month}",
+  "@categoryPageEarned": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryPageSame": "Same as last month.",
+  "categoryPageNoEntries": "Nothing in {month}.",
+  "@categoryPageNoEntries": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryPageLastMonths": "Last 6 months",
+  "categoryPageLimit": "Monthly limit",
+  "categoryPageSetLimit": "Set a monthly limit",
+  "categoryPageAllInActivity": "See every entry in Activity",
+  "updateSlow": "GitHub took too long to answer. The connection may be slow. Try again.",
+  "updateBusy": "GitHub is limiting update checks from your network right now. Try again in an hour.",
+  "updateSecure": "Couldn't make a secure connection. Check that the phone's date and time are correct, then try again.",
+  "updateServer": "GitHub is having trouble right now. Try again later.",
+  "updateUnexpected": "Got an unexpected answer instead of GitHub's. If your Wi-Fi needs a login page, sign in there first, then try again.",
+  "updateErrorDetail": "Details: {detail}",
+  "@updateErrorDetail": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstallNoSize": "Download and install"
 }

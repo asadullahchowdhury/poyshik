@@ -11,6 +11,7 @@ import '../features/home/home_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/onboarding/onboarding_service.dart';
+import '../features/receipts/receipts_ui.dart';
 import '../features/recurring/recurring_ui.dart';
 import '../features/settings/backup_screen.dart';
 import '../features/settings/more_screen.dart';
@@ -32,6 +33,7 @@ abstract final class Routes {
   static const recurring = '/more/recurring';
   static const settings = '/more/settings';
   static const backup = '/more/backup';
+  static const receipts = '/more/receipts';
   static const gallery = '/more/gallery';
   static const database = '/more/database';
 }
@@ -110,6 +112,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'backup',
                     builder: (context, state) => const BackupScreen(),
+                  ),
+                  GoRoute(
+                    path: 'receipts',
+                    builder: (context, state) => const ReceiptsScreen(),
                   ),
                   GoRoute(
                     path: 'settings',
