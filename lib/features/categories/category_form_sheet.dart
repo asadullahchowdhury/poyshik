@@ -12,19 +12,22 @@ import '../../core/widgets/primary_button.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
 import 'categories_repository.dart';
+import 'category_label.dart';
 
-/// Add a category of [kind], or edit [category] when given.
-Future<void> showCategoryFormSheet(
+/// Add a category of [kind], or edit [category] when given. True if the
+/// user deleted it.
+Future<bool> showCategoryFormSheet(
   BuildContext context, {
   required CategoryKind kind,
   Category? category,
-}) {
-  return showAppSheet<void>(
+}) async {
+  final deleted = await showAppSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _CategoryFormSheet(kind: kind, category: category),
   );
+  return deleted ?? false;
 }
 
 class _CategoryFormSheet extends ConsumerStatefulWidget {
@@ -82,12 +85,45 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _toggleArchive() async {
+  /// Asks first, saying where its entries go, then deletes.
+  Future<void> _delete() async {
     final cat = widget.category!;
-    await ref
-        .read(categoriesRepositoryProvider)
-        .setArchived(cat.id, archived: !cat.isArchived);
-    if (mounted) Navigator.of(context).pop();
+    final l10n = AppLocalizations.of(context);
+    final repo = ref.read(categoriesRepositoryProvider);
+    final usage = await repo.usage(cat.id);
+    final other = await repo.other(cat.kind);
+    if (!mounted) return;
+    final used = usage.entries + usage.recurring + usage.favourites > 0;
+    final c = context.colors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.categoryDeleteTitle(cat.label(l10n))),
+        content: Text(
+          [
+            if (usage.entries > 0 && other != null)
+              l10n.categoryDeleteMoves(usage.entries, other.label(l10n)),
+            if (used) l10n.categoryDeleteAlso,
+            l10n.categoryDeleteFinal,
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: c.expense),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    await repo.delete(cat.id);
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -182,26 +218,14 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                 icon: Icons.check_rounded,
                 onPressed: _saving ? null : () => unawaited(_save()),
               ),
-              if (_isEdit) ...[
+              // Other is where deleted categories' entries go.
+              if (_isEdit && !widget.category!.isOther) ...[
                 const SizedBox(height: Space.md),
                 OutlinedButton.icon(
-                  onPressed: () => unawaited(_toggleArchive()),
-                  icon: Icon(
-                    widget.category!.isArchived
-                        ? Icons.unarchive_rounded
-                        : Icons.archive_rounded,
-                    size: 20,
-                  ),
-                  label: Text(
-                    widget.category!.isArchived
-                        ? l10n.categoryUnarchive
-                        : l10n.categoryArchive,
-                  ),
-                ),
-                const SizedBox(height: Space.sm),
-                Text(
-                  l10n.categoryArchiveHint,
-                  style: AppType.caption.copyWith(color: c.inkMuted),
+                  style: OutlinedButton.styleFrom(foregroundColor: c.expense),
+                  onPressed: _saving ? null : () => unawaited(_delete()),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  label: Text(l10n.categoryDelete),
                 ),
               ],
             ],

@@ -8,6 +8,7 @@ import 'package:poyshik/core/money/money.dart';
 import 'package:poyshik/data/db/app_database.dart';
 import 'package:poyshik/data/db/database_provider.dart';
 import 'package:poyshik/data/settings_repository.dart';
+import 'package:poyshik/features/categories/all_categories_sheet.dart';
 import 'package:poyshik/features/categories/category_screen.dart';
 import 'package:poyshik/features/transactions/transactions_repository.dart';
 import 'package:poyshik/l10n/app_localizations.dart';
@@ -98,6 +99,87 @@ void main() {
 
     // Unmount first so the page's database watchers stop, let drift's
     // zero-delay cleanup timers run, then close.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await db.close();
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  testWidgets('All sheet searches, hides with a switch, and picks', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2400)
+      ..devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase(NativeDatabase.memory());
+    String? picked;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => picked = await showAllCategoriesSheet(
+                  context,
+                  kind: CategoryKind.expense,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    await tester.tap(find.text('open'));
+    await settle();
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Rent'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 're');
+    await settle();
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Food'), findsNothing);
+
+    // Hide Rent: it moves under "Hidden from quick entry".
+    await tester.tap(find.byType(Switch).first);
+    await settle();
+    expect(find.text('HIDDEN FROM QUICK ENTRY'), findsOneWidget);
+    final rent = await tester.runAsync(
+      () => (db.select(
+        db.categories,
+      )..where((c) => c.systemKey.equals('rent'))).getSingle(),
+    );
+    expect(rent!.isArchived, isTrue);
+
+    // A shown one is picked with a tap.
+    await tester.enterText(find.byType(TextField), 'groc');
+    await settle();
+    await tester.tap(find.text('Groceries'));
+    await settle();
+    final groceries = await tester.runAsync(
+      () => (db.select(
+        db.categories,
+      )..where((c) => c.systemKey.equals('groceries'))).getSingle(),
+    );
+    expect(picked, groceries!.id);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     await db.close();

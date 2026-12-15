@@ -23,6 +23,7 @@ import '../../core/widgets/primary_button.dart';
 import '../../data/db/app_database.dart';
 import '../../l10n/app_localizations.dart';
 import '../accounts/accounts_repository.dart';
+import '../categories/all_categories_sheet.dart';
 import '../categories/category_form_sheet.dart';
 import '../categories/category_label.dart';
 import '../favourites/favourites_repository.dart';
@@ -867,6 +868,15 @@ class _CategoryStrip extends StatelessWidget {
   static const _cell = 76.0;
   static const _height = 172.0;
 
+  Future<void> _openAll(BuildContext context) async {
+    final id = await showAllCategoriesSheet(
+      context,
+      kind: kind,
+      selectedId: selectedId,
+    );
+    if (id != null) onSelected(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -879,6 +889,16 @@ class _CategoryStrip extends StatelessWidget {
           selected: cat.id == selectedId,
           onTap: () => onSelected(cat.id),
         ),
+      // Every category, searchable, with show/hide switches: for when the
+      // one you want is off-screen or hidden.
+      _CategoryTile(
+        label: l10n.categoryAll,
+        icon: Icons.apps_rounded,
+        color: context.colors.inkMuted,
+        selected: false,
+        dashed: true,
+        onTap: () => unawaited(_openAll(context)),
+      ),
       // Create one without leaving the entry: it appears here once saved.
       _CategoryTile(
         label: l10n.categoryNewShort,

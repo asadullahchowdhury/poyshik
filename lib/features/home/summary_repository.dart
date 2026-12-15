@@ -5,6 +5,7 @@ import '../../core/dates/periods.dart';
 import '../../core/money/money.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_provider.dart';
+import '../categories/categories_repository.dart';
 
 typedef CategoryTotal = ({Category category, Money total});
 
@@ -62,16 +63,23 @@ class SummaryRepository {
         );
   }
 
-  /// (time, amount) of every entry in one category within [range].
+  /// (time, amount) of every entry in one category within [range]. For an
+  /// Other category this includes hidden categories of its kind, which
+  /// count under it.
   Stream<List<(DateTime, Money)>> watchCategoryEntries(
     String categoryId,
     DateRange range,
   ) {
     final t = _db.transactions;
-    return (_db.selectOnly(t)
+    return (_db.selectOnly(t).join([
+            innerJoin(
+              _db.categories,
+              _db.categories.id.equalsExp(t.categoryId),
+            ),
+          ])
           ..addColumns([t.occurredAt, t.amount])
           ..where(
-            t.categoryId.equals(categoryId) &
+            countsUnderCategory(_db, t.categoryId, categoryId) &
                 t.occurredAt.isBiggerOrEqualValue(range.start) &
                 t.occurredAt.isSmallerThanValue(range.end),
           ))
@@ -84,7 +92,10 @@ class SummaryRepository {
         );
   }
 
-  /// Biggest categories of [type] in [range], largest first.
+  /// Biggest categories of [type] in [range], largest first. A hidden
+  /// category's amount counts under its kind's Other (if Other is shown),
+  /// so turning a category back on moves its amount back. Nothing is
+  /// rewritten: the entries keep their own category.
   Stream<List<CategoryTotal>> watchCategoryTotals(
     DateRange range, {
     TransactionType type = TransactionType.expense,
@@ -93,10 +104,17 @@ class SummaryRepository {
     return _db
         .customSelect(
           'SELECT c.*, t.total AS total FROM categories c JOIN ('
-          '  SELECT category_id, SUM(amount) AS total FROM transactions'
-          '  WHERE type = ? AND occurred_at >= ? AND occurred_at < ?'
-          '  GROUP BY category_id'
-          ') t ON t.category_id = c.id '
+          '  SELECT COALESCE(o.id, tr.category_id) AS cid,'
+          '    SUM(tr.amount) AS total'
+          '  FROM transactions tr'
+          '  LEFT JOIN categories h'
+          '    ON h.id = tr.category_id AND h.is_archived = 1'
+          '  LEFT JOIN categories o'
+          '    ON o.kind = h.kind AND o.is_archived = 0'
+          "    AND o.system_key IN ('other_expense', 'other_income')"
+          '  WHERE tr.type = ? AND tr.occurred_at >= ? AND tr.occurred_at < ?'
+          '  GROUP BY cid'
+          ') t ON t.cid = c.id '
           'ORDER BY t.total DESC${limit == null ? '' : ' LIMIT $limit'}',
           variables: [Variable.withString(type.name), ..._rangeVars(range)],
           readsFrom: {_db.transactions, _db.categories},

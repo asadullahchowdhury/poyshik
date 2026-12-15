@@ -118,15 +118,17 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 if (archived.isNotEmpty) ...[
                   const SizedBox(height: Space.xxxl),
                   Text(
-                    l10n.accountsArchived.toUpperCase(),
+                    l10n.categoriesHidden.toUpperCase(),
                     style: AppType.overline.copyWith(color: c.inkMuted),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    l10n.categoriesHiddenHint,
+                    style: AppType.caption.copyWith(color: c.inkMuted),
                   ),
                   const SizedBox(height: Space.sm),
                   for (final cat in archived)
-                    Opacity(
-                      opacity: 0.6,
-                      child: _CategoryRow(category: cat, kind: _kind),
-                    ),
+                    _CategoryRow(category: cat, kind: _kind),
                 ],
               ],
             ),
@@ -137,15 +139,16 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 }
 
-class _CategoryRow extends StatelessWidget {
+class _CategoryRow extends ConsumerWidget {
   const _CategoryRow({required this.category, required this.kind});
 
   final Category category;
   final CategoryKind kind;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final hidden = category.isArchived;
     return Material(
       color: c.background,
       child: InkWell(
@@ -156,19 +159,35 @@ class _CategoryRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: Space.sm),
           child: Row(
             children: [
-              CategoryIcon(
-                icon: AppIcons.of(category.icon),
-                color: PoyshikColors.categoryPalette[category.colorIndex],
-                size: 40,
+              Opacity(
+                opacity: hidden ? 0.5 : 1,
+                child: CategoryIcon(
+                  icon: AppIcons.of(category.icon),
+                  color: PoyshikColors.categoryPalette[category.colorIndex],
+                  size: 40,
+                ),
               ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Text(
                   category.label(AppLocalizations.of(context)),
-                  style: AppType.bodyStrong.copyWith(color: c.ink),
+                  style: AppType.bodyStrong.copyWith(
+                    color: hidden ? c.inkMuted : c.ink,
+                  ),
                 ),
               ),
-              Icon(Icons.drag_indicator_rounded, color: c.inkSubtle),
+              // Other stays on: hidden categories count under it.
+              if (!category.isOther || hidden)
+                Switch(
+                  value: !hidden,
+                  onChanged: (show) => unawaited(
+                    ref
+                        .read(categoriesRepositoryProvider)
+                        .setArchived(category.id, archived: !show),
+                  ),
+                ),
+              if (!hidden)
+                Icon(Icons.drag_indicator_rounded, color: c.inkSubtle),
             ],
           ),
         ),

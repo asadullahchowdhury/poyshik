@@ -78,6 +78,15 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     router.go(Routes.activity);
   }
 
+  Future<void> _edit(Category category) async {
+    final deleted = await showCategoryFormSheet(
+      context,
+      kind: category.kind,
+      category: category,
+    );
+    if (deleted && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -124,6 +133,19 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     final limits = ref.watch(categoryLimitsProvider).value;
     final limit = isExpense ? (limits?[category.id]) : null;
     final monthName = DateFormat('MMMM y').format(_month);
+    final foldsHidden =
+        category.isOther &&
+        !category.isArchived &&
+        (ref
+                    .watch(
+                      categoryListProvider((
+                        kind: category.kind,
+                        archived: true,
+                      )),
+                    )
+                    .value ??
+                const [])
+            .isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -132,13 +154,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
           IconButton(
             tooltip: l10n.categoryEdit,
             icon: const Icon(Icons.edit_rounded),
-            onPressed: () => unawaited(
-              showCategoryFormSheet(
-                context,
-                kind: category.kind,
-                category: category,
-              ),
-            ),
+            onPressed: () => unawaited(_edit(category)),
           ),
         ],
       ),
@@ -188,6 +204,13 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
                     style: AppType.caption.copyWith(color: c.inkMuted),
                   ),
                 ],
+                if (foldsHidden) ...[
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    l10n.categoryOtherNote,
+                    style: AppType.caption.copyWith(color: c.inkMuted),
+                  ),
+                ],
                 if (isExpense) ...[
                   const SizedBox(height: Space.lg),
                   _LimitBar(
@@ -200,6 +223,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
               ],
             ),
           ),
+          // Other can't be hidden (hidden categories count under it), but
+          // one hidden before this rule existed can be shown again.
+          if (!category.isOther || category.isArchived) ...[
+            const SizedBox(height: Space.md),
+            PoyshikCard(child: CategoryVisibilityRow(category: category)),
+          ],
           const SizedBox(height: Space.md),
           PoyshikCard(
             child: Column(
@@ -272,6 +301,50 @@ final _monthViewsProvider =
             limit: _pageLimit,
           ),
     );
+
+/// "Show in quick entry" switch, with what hiding means when it's off.
+class CategoryVisibilityRow extends ConsumerWidget {
+  const CategoryVisibilityRow({super.key, required this.category});
+
+  final Category category;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final c = context.colors;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.categoryShowInEntry,
+                style: AppType.bodyStrong.copyWith(color: c.ink),
+              ),
+              if (category.isArchived) ...[
+                const SizedBox(height: Space.xs),
+                Text(
+                  l10n.categoryHiddenNote,
+                  style: AppType.caption.copyWith(color: c.inkMuted),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: Space.md),
+        Switch(
+          value: !category.isArchived,
+          onChanged: (show) => unawaited(
+            ref
+                .read(categoriesRepositoryProvider)
+                .setArchived(category.id, archived: !show),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// The month's spending against the category's limit, or a prompt to set
 /// one. Tapping opens the limit sheet.

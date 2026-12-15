@@ -6,6 +6,7 @@ import '../../core/money/money.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/database_provider.dart';
 import '../../data/settings_repository.dart';
+import '../categories/categories_repository.dart';
 
 /// Activity search and filters. Every field is optional; empty = everything.
 typedef TransactionFilter = ({
@@ -159,7 +160,9 @@ class TransactionsRepository {
       if (filter.accountId != null)
         t.accountId.equals(filter.accountId!) |
             t.toAccountId.equals(filter.accountId!),
-      if (filter.categoryId != null) t.categoryId.equals(filter.categoryId!),
+      // Other also matches hidden categories, which count under it.
+      if (filter.categoryId != null)
+        countsUnderCategory(_db, t.categoryId, filter.categoryId!),
       if (filter.range != null) ...[
         t.occurredAt.isBiggerOrEqualValue(filter.range!.start),
         t.occurredAt.isSmallerThanValue(filter.range!.end),

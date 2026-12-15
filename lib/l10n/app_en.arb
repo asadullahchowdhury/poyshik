@@ -112,9 +112,6 @@
   "categoryNameRequired": "Give this category a name",
   "categoryIcon": "Icon",
   "categorySave": "Save category",
-  "categoryArchive": "Archive category",
-  "categoryUnarchive": "Restore category",
-  "categoryArchiveHint": "Archived categories keep their past transactions but disappear from quick entry.",
   "insightsWeek": "Week",
   "insightsMonth": "Month",
   "insightsSpent": "Spent",
@@ -875,5 +872,35 @@
       }
     }
   },
-  "updateInstallNoSize": "Download and install"
+  "updateInstallNoSize": "Download and install",
+  "categoryShowInEntry": "Show in quick entry",
+  "categoryHiddenNote": "Hidden. In totals its amounts count under Other until you turn it back on.",
+  "categoryOtherNote": "Other also counts the amounts of hidden categories.",
+  "categoriesHidden": "Hidden from quick entry",
+  "categoriesHiddenHint": "Hidden categories keep all their entries. In totals their amounts count under Other, and go back when you turn them on again.",
+  "categoryAll": "All",
+  "categorySearchHint": "Search categories",
+  "categoryNoMatch": "No matching category.",
+  "categoryDelete": "Delete category",
+  "categoryDeleteTitle": "Delete {name}?",
+  "@categoryDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteMoves": "{count, plural, =1{Its 1 entry moves} other{Its {count} entries move}} to {other}, so your totals don't change.",
+  "@categoryDeleteMoves": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "other": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryDeleteAlso": "Repeating entries and favourites that use it move there too, and its monthly limit is removed.",
+  "categoryDeleteFinal": "This can't be undone."
 }
