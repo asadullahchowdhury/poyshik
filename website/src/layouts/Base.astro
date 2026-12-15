@@ -65,6 +65,22 @@ const takaFont = `@font-face{font-family:'PoyshikTaka';src:url('${base}fonts/Poy
     <script is:inline>
       document.documentElement.classList.add('js');
     </script>
+    {
+      /* Vercel Web Analytics: page visits without cookies (see the privacy
+         page). Served by Vercel itself; only in production builds. */
+      import.meta.env.PROD && (
+        <>
+          <script is:inline>
+            window.va =
+              window.va ||
+              function () {
+                (window.vaq = window.vaq || []).push(arguments);
+              };
+          </script>
+          <script is:inline defer src="/_vercel/insights/script.js"></script>
+        </>
+      )
+    }
   </head>
   <body>
     <a class="skip-link" href="#main">
