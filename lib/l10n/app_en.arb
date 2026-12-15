@@ -902,5 +902,31 @@
     }
   },
   "categoryDeleteAlso": "Repeating entries and favourites that use it move there too, and its monthly limit is removed.",
-  "categoryDeleteFinal": "This can't be undone."
+  "categoryDeleteFinal": "This can't be undone.",
+  "reminderTest": "Test reminders",
+  "reminderTestSent": "Sent one now and one in 2 minutes. Close Poyshik and wait: if the second doesn't arrive, your phone is stopping reminders while Poyshik is closed.",
+  "notifTestNowTitle": "Notifications work",
+  "notifTestNowBody": "Now close Poyshik. Another one comes in 2 minutes.",
+  "notifTestLaterTitle": "Reminders work",
+  "notifTestLaterBody": "This arrived while Poyshik was closed, so your reminders will too.",
+  "reminderOff": "Notifications are turned off for Poyshik in your phone's settings, so no reminder can appear.",
+  "reminderOpenSettings": "Open settings",
+  "reminderStrictPhone": "{brand} phones often stop reminders while Poyshik is closed. Turn on Autostart for Poyshik, and set its battery saver to No restrictions.",
+  "@reminderStrictPhone": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAutostart": "Autostart",
+  "reminderBattery": "Battery",
+  "reminderError": "Reminders couldn't be set: {detail}",
+  "@reminderError": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -80,8 +80,21 @@ class ReminderService {
   static const _billHour = 10;
   static const _dailyIdBase = 1000;
   static const _billIdBase = 2000;
+  static const _testNowId = 9000;
+  static const _testLaterId = 9001;
 
-  Future<bool> _init() => _ready ??= () async {
+  /// How long after "Test reminders" the second notification comes.
+  static const testDelay = Duration(minutes: 2);
+
+  /// Sets the plugin up once. A failure isn't remembered, so the next
+  /// call tries again instead of leaving reminders off until a restart.
+  Future<bool> _init() async {
+    final ok = await (_ready ??= _setUp());
+    if (!ok) _ready = null;
+    return ok;
+  }
+
+  Future<bool> _setUp() async {
     try {
       tzdata.initializeTimeZones();
       final zone = await FlutterTimezone.getLocalTimezone();
@@ -97,16 +110,82 @@ class ReminderService {
       debugPrint('Reminders unavailable: $e');
       return false;
     }
-  }();
+  }
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  /// Why the last [sync] failed, for the Reminders settings; null if it
+  /// worked. Kept in memory only.
+  final lastError = ValueNotifier<String?>(null);
+
+  /// False when notifications are off for Poyshik in the phone's
+  /// settings; null when unknown.
+  Future<bool?> notificationsEnabled() async {
+    if (!await _init()) return null;
+    return _android?.areNotificationsEnabled();
+  }
+
+  NotificationDetails _details(String channel) => NotificationDetails(
+    android: AndroidNotificationDetails(
+      'reminders',
+      channel,
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      icon: 'ic_notification',
+      color: const Color(0xFF123D2E),
+    ),
+  );
+
+  Future<void> _at(
+    int id,
+    DateTime when,
+    String title,
+    String body,
+    NotificationDetails details,
+  ) => _plugin.zonedSchedule(
+    id: id,
+    scheduledDate: tz.TZDateTime.from(when, tz.local),
+    notificationDetails: details,
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    title: title,
+    body: body,
+  );
+
+  /// One notification now and one [testDelay] later, the way real
+  /// reminders are scheduled: if only the first arrives, the phone is
+  /// stopping Poyshik's alarms while it's closed. False if notifications
+  /// can't be shown at all.
+  Future<bool> sendTest({
+    required String channel,
+    required ({String title, String body}) now,
+    required ({String title, String body}) later,
+    required DateTime at,
+  }) async {
+    if (!await requestPermission()) return false;
+    final details = _details(channel);
+    await _plugin.show(
+      id: _testNowId,
+      title: now.title,
+      body: now.body,
+      notificationDetails: details,
+    );
+    await _at(
+      _testLaterId,
+      at.add(testDelay),
+      later.title,
+      later.body,
+      details,
+    );
+    return true;
+  }
 
   /// Asks for notification permission (Android 13+). True if allowed.
   Future<bool> requestPermission() async {
     if (!await _init()) return false;
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    return await android?.requestNotificationsPermission() ?? true;
+    return await _android?.requestNotificationsPermission() ?? true;
   }
 
   Future<void> sync({
@@ -118,60 +197,62 @@ class ReminderService {
   }) async {
     if (settings.daily == null && !settings.bills) {
       // Never touch the plugin for users who don't use reminders.
-      if (_ready != null && await _init()) await _plugin.cancelAll();
+      if (_ready != null && await _init()) await _cancelReminders();
+      lastError.value = null;
       return;
     }
     if (!await _init()) return;
-    await _plugin.cancelAll();
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        'reminders',
-        texts.channel,
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
-        icon: 'ic_notification',
-        color: const Color(0xFF123D2E),
-      ),
-    );
-
-    Future<void> at(int id, DateTime when, String title, String body) =>
-        _plugin.zonedSchedule(
-          id: id,
-          scheduledDate: tz.TZDateTime.from(when, tz.local),
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          title: title,
-          body: body,
-        );
-
-    final daily = settings.daily;
-    if (daily != null) {
-      for (var d = 0; d < _daysAhead; d++) {
-        final day = dateOnly(now).add(Duration(days: d));
-        final when = DateTime(
-          day.year,
-          day.month,
-          day.day,
-          daily.hour,
-          daily.minute,
-        );
-        if (!when.isAfter(now) || (d == 0 && loggedToday)) continue;
-        await at(_dailyIdBase + d, when, texts.dailyTitle, texts.dailyBody);
-      }
-    }
-    if (settings.bills) {
-      var i = 0;
-      for (final b in bills) {
-        final due = dateOnly(b.due);
-        var when = DateTime(due.year, due.month, due.day, _billHour);
-        // Due today but past 10:00: remind soon instead of never.
-        if (!when.isAfter(now) && calendarDaysBetween(now, due) == 0) {
-          when = now.add(const Duration(minutes: 1));
+    try {
+      await _cancelReminders();
+      final details = _details(texts.channel);
+      final daily = settings.daily;
+      if (daily != null) {
+        for (var d = 0; d < _daysAhead; d++) {
+          final day = dateOnly(now).add(Duration(days: d));
+          final when = DateTime(
+            day.year,
+            day.month,
+            day.day,
+            daily.hour,
+            daily.minute,
+          );
+          if (!when.isAfter(now) || (d == 0 && loggedToday)) continue;
+          await _at(
+            _dailyIdBase + d,
+            when,
+            texts.dailyTitle,
+            texts.dailyBody,
+            details,
+          );
         }
-        if (!when.isAfter(now)) continue;
-        await at(_billIdBase + i++, when, b.title, b.body);
-        if (i >= 50) break;
       }
+      if (settings.bills) {
+        var i = 0;
+        for (final b in bills) {
+          final due = dateOnly(b.due);
+          var when = DateTime(due.year, due.month, due.day, _billHour);
+          // Due today but past 10:00: remind soon instead of never.
+          if (!when.isAfter(now) && calendarDaysBetween(now, due) == 0) {
+            when = now.add(const Duration(minutes: 1));
+          }
+          if (!when.isAfter(now)) continue;
+          await _at(_billIdBase + i++, when, b.title, b.body, details);
+          if (i >= 50) break;
+        }
+      }
+      lastError.value = null;
+    } on Object catch (e) {
+      // Shown under Reminders instead of failing without a trace.
+      debugPrint('Reminders not scheduled: $e');
+      lastError.value = '$e';
+    }
+  }
+
+  /// Cancels the scheduled reminders but not a pending test, so opening
+  /// the app during a test doesn't cancel its second notification.
+  Future<void> _cancelReminders() async {
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id != _testLaterId) await _plugin.cancel(id: p.id);
     }
   }
 }

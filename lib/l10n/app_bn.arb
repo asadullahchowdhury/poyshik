@@ -459,5 +459,17 @@
   "categoryDeleteTitle": "{name} মুছবেন?",
   "categoryDeleteMoves": "এর {count}টি লেনদেন {other}-এ চলে যাবে, তাই মোট হিসাব বদলাবে না।",
   "categoryDeleteAlso": "এটি ব্যবহার করা নিয়মিত লেনদেন ও ফেভারিটও সেখানে যাবে, আর এর মাসিক সীমা মুছে যাবে।",
-  "categoryDeleteFinal": "এটি আর ফেরানো যাবে না।"
+  "categoryDeleteFinal": "এটি আর ফেরানো যাবে না।",
+  "reminderTest": "রিমাইন্ডার পরীক্ষা করুন",
+  "reminderTestSent": "একটি এখন আর একটি ২ মিনিট পরে পাঠানো হলো। Poyshik বন্ধ করে অপেক্ষা করুন: দ্বিতীয়টি না এলে আপনার ফোন Poyshik বন্ধ থাকলে রিমাইন্ডার আটকে দিচ্ছে।",
+  "notifTestNowTitle": "নোটিফিকেশন কাজ করছে",
+  "notifTestNowBody": "এখন Poyshik বন্ধ করুন। ২ মিনিট পরে আরেকটি আসবে।",
+  "notifTestLaterTitle": "রিমাইন্ডার কাজ করছে",
+  "notifTestLaterBody": "Poyshik বন্ধ থাকা অবস্থায় এটি এসেছে, তাই আপনার রিমাইন্ডারও আসবে।",
+  "reminderOff": "ফোনের সেটিংসে Poyshik-এর নোটিফিকেশন বন্ধ, তাই কোনো রিমাইন্ডার দেখাবে না।",
+  "reminderOpenSettings": "সেটিংস খুলুন",
+  "reminderStrictPhone": "{brand} ফোন অনেক সময় Poyshik বন্ধ থাকলে রিমাইন্ডার আটকে দেয়। Poyshik-এর জন্য অটোস্টার্ট চালু করুন, আর ব্যাটারি সেভার \"No restrictions\" করুন।",
+  "reminderAutostart": "অটোস্টার্ট",
+  "reminderBattery": "ব্যাটারি",
+  "reminderError": "রিমাইন্ডার সেট করা যায়নি: {detail}"
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,7 @@ import '../../core/locale/language_provider.dart';
 import '../../core/money/currency_provider.dart';
 import '../../core/widgets/poyshik_card.dart';
 import '../../l10n/app_localizations.dart';
+import '../reminders/reminder_health.dart';
 import '../reminders/reminders.dart';
 import '../updates/update_section.dart';
 import 'currency_picker.dart';
@@ -299,6 +302,7 @@ class _RemindersSettings extends ConsumerWidget {
             notifier.setBills(on: on);
           },
         ),
+        ReminderHealth(active: daily != null || settings.bills),
       ],
     );
   }
