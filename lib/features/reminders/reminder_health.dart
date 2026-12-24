@@ -89,7 +89,7 @@ class _ReminderHealthState extends State<ReminderHealth> {
       builder: (context, error, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_enabled == false) ...[
+          if (widget.active && _enabled == false) ...[
             const SizedBox(height: Space.sm),
             Text(l10n.reminderOff, style: warn),
             TextButton.icon(

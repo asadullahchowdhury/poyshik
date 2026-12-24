@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -365,30 +365,41 @@ class _AccountsPage extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      CategoryIcon(
-                        icon: AppIcons.of(iconForAccountType(choice.type)),
-                        color: PoyshikColors.categoryPalette[choice.colorIndex],
-                        size: 40,
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Text(
-                          choice.name,
-                          style: AppType.bodyStrong.copyWith(color: c.ink),
+                  // The whole row switches the account, not just the Switch.
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: choice.type == AccountType.cash
+                        ? null
+                        : () {
+                            choice.on = !choice.on;
+                            onChanged();
+                          },
+                    child: Row(
+                      children: [
+                        CategoryIcon(
+                          icon: AppIcons.of(iconForAccountType(choice.type)),
+                          color:
+                              PoyshikColors.categoryPalette[choice.colorIndex],
+                          size: 40,
                         ),
-                      ),
-                      Switch(
-                        value: choice.on,
-                        onChanged: choice.type == AccountType.cash
-                            ? null
-                            : (v) {
-                                choice.on = v;
-                                onChanged();
-                              },
-                      ),
-                    ],
+                        const SizedBox(width: Space.md),
+                        Expanded(
+                          child: Text(
+                            choice.name,
+                            style: AppType.bodyStrong.copyWith(color: c.ink),
+                          ),
+                        ),
+                        Switch(
+                          value: choice.on,
+                          onChanged: choice.type == AccountType.cash
+                              ? null
+                              : (v) {
+                                  choice.on = v;
+                                  onChanged();
+                                },
+                        ),
+                      ],
+                    ),
                   ),
                   if (choice.on) ...[
                     const SizedBox(height: Space.md),

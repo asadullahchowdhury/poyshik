@@ -635,7 +635,7 @@ class _EditItemSheetState extends ConsumerState<_EditItemSheet> {
                 child: TextField(
                   controller: _price,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: _priceInput,
                   decoration: InputDecoration(
                     labelText: l10n.bazarPrice,
                     prefixText: '${MoneyFormat.symbol} ',
@@ -652,14 +652,14 @@ class _EditItemSheetState extends ConsumerState<_EditItemSheet> {
                 final name = _name.text.trim();
                 if (name.isEmpty) return;
                 final navigator = Navigator.of(context);
-                final taka = int.tryParse(_price.text);
+                final price = Money.tryParse(_price.text);
                 await ref
                     .read(bazarRepositoryProvider)
                     .update(
                       widget.item.id,
                       name: name,
                       quantity: _quantity.text,
-                      estimate: taka == null ? null : Money.taka(taka),
+                      estimate: price,
                     );
                 navigator.pop();
               },
@@ -704,10 +704,7 @@ class _PriceSheetState extends ConsumerState<_PriceSheet> {
     final l10n = AppLocalizations.of(context);
     final c = context.colors;
     final item = widget.item;
-    Money? parsed() {
-      final taka = int.tryParse(_price.text);
-      return taka == null ? null : Money.taka(taka);
-    }
+    Money? parsed() => Money.tryParse(_price.text);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -734,7 +731,7 @@ class _PriceSheetState extends ConsumerState<_PriceSheet> {
             controller: _price,
             autofocus: true,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: _priceInput,
             style: AppType.amountMedium.copyWith(color: c.ink),
             decoration: InputDecoration(
               prefixText: '${MoneyFormat.symbol} ',
@@ -753,6 +750,8 @@ class _PriceSheetState extends ConsumerState<_PriceSheet> {
               const Spacer(),
               FilledButton(
                 onPressed: () => unawaited(_save(parsed())),
+                // The theme's full-width minimum can't be laid out in a Row.
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 52)),
                 child: Text(l10n.commonSave),
               ),
             ],
@@ -820,3 +819,9 @@ final hasBazarToBuyProvider = Provider<bool>(
   (ref) =>
       (ref.watch(bazarItemsProvider).value ?? const []).any((i) => !i.isDone),
 );
+
+/// Whole-number prices, typed in English or Bangla digits.
+final _priceInput = [
+  FilteringTextInputFormatter.allow(RegExp('[0-9০-৯]')),
+  LengthLimitingTextInputFormatter(9),
+];

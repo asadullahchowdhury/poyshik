@@ -160,6 +160,7 @@ class _PoyshikLogoState extends State<PoyshikLogo>
             AnimatedBuilder(
               animation: word,
               builder: (context, child) => ClipRect(
+                clipper: const _SidewaysClip(),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   widthFactor: word.value.clamp(0.0, 1.0),
@@ -186,4 +187,17 @@ class _PoyshikLogoState extends State<PoyshikLogo>
       ),
     );
   }
+}
+
+/// Clips only left and right while the word slides out: its line box is
+/// exactly one em high, so clipping the bottom too cuts the tail of the y.
+class _SidewaysClip extends CustomClipper<Rect> {
+  const _SidewaysClip();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -size.height, size.width, size.height * 2);
+
+  @override
+  bool shouldReclip(_SidewaysClip old) => false;
 }

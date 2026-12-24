@@ -338,6 +338,9 @@ class UpcomingSection extends ConsumerWidget {
                                 style: FilledButton.styleFrom(
                                   backgroundColor: c.brand,
                                   foregroundColor: c.onBrand,
+                                  // The theme's full-width minimum can't
+                                  // be laid out inside a Row.
+                                  minimumSize: const Size(64, 44),
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 child: Text(l10n.billPaid),

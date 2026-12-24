@@ -21,6 +21,7 @@ import '../../core/widgets/numpad.dart';
 import '../../core/widgets/pill_chip.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../data/db/app_database.dart';
+import '../../data/db/database_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../accounts/accounts_repository.dart';
 import '../categories/all_categories_sheet.dart';
@@ -89,6 +90,10 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
   late DateTime _occurredAt;
   late final TextEditingController _note;
   late bool _showNote;
+
+  /// Only a note the user opened brings up the keyboard; a prefilled one
+  /// (bazar, voice) must not cover the keypad.
+  bool _focusNote = false;
   bool _saving = false;
 
   /// Also keep this entry as a one-tap favourite.
@@ -350,31 +355,54 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
       note: _note.text,
     );
 
+    final recurring = ref.read(recurringRepositoryProvider);
+    final favourites = ref.read(favouritesRepositoryProvider);
+    final db = ref.read(appDatabaseProvider);
+
     String message;
     String? newId;
-    if (_isEdit) {
-      await repo.update(widget.existing!.id, draft);
-      message = l10n.txUpdated;
-    } else {
-      newId = await repo.add(draft);
-      message = switch (_type) {
-        TransactionType.expense => l10n.txSavedExpense,
-        TransactionType.income => l10n.txSavedIncome,
-        TransactionType.transfer => l10n.txSavedTransfer,
-      };
-      if (_repeat != null) {
-        await ref
-            .read(recurringRepositoryProvider)
-            .createFrom(draft, _repeat!, firstId: newId);
-        if (!mounted) return;
-        message = '$message · ${repeatLabel(l10n, _repeat!.frequency)}';
+    // What saving this entry also created, so Undo removes all of it.
+    String? newRuleId;
+    String? newFavouriteId;
+    try {
+      if (_isEdit) {
+        await repo.update(widget.existing!.id, draft);
+        message = l10n.txUpdated;
+      } else {
+        message = switch (_type) {
+          TransactionType.expense => l10n.txSavedExpense,
+          TransactionType.income => l10n.txSavedIncome,
+          TransactionType.transfer => l10n.txSavedTransfer,
+        };
+        final repeat = _repeat;
+        final favourite = _saveFavourite && !_isTransfer;
+        // All or nothing, so a failed save can simply be tried again.
+        await db.transaction(() async {
+          final id = newId = await repo.add(draft);
+          if (repeat != null) {
+            newRuleId = await recurring.createFrom(draft, repeat, firstId: id);
+          }
+          if (favourite && !await favourites.exists(draft)) {
+            newFavouriteId = await favourites.addFrom(draft);
+          }
+        });
+        if (repeat != null) {
+          message = '$message · ${repeatLabel(l10n, repeat.frequency)}';
+        }
+        if (favourite) message = '$message · ${l10n.favAdded}';
       }
-      if (_saveFavourite && !_isTransfer) {
-        final favourites = ref.read(favouritesRepositoryProvider);
-        if (!await favourites.exists(draft)) await favourites.addFrom(draft);
-        message = '$message · ${l10n.favAdded}';
-      }
+    } on Object {
+      // Leave the sheet usable: the entry is still there to save again.
+      if (mounted) setState(() => _saving = false);
+      rethrow;
     }
+
+    Future<void> undo() => db.transaction(() async {
+      if (newRuleId != null) await recurring.delete(newRuleId!);
+      if (newFavouriteId != null) await favourites.remove(newFavouriteId!);
+      await repo.delete(newId!);
+    });
+
     unawaited(HapticFeedback.mediumImpact());
     if (!mounted) return;
     final snack = successSnackBar(
@@ -384,7 +412,7 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
           ? null
           : SnackBarAction(
               label: l10n.txUndo,
-              onPressed: () => unawaited(repo.delete(newId!)),
+              onPressed: () => unawaited(undo()),
             ),
     );
     Navigator.of(context).pop(newId);
@@ -418,175 +446,194 @@ class _EntrySheetState extends ConsumerState<_EntrySheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          Space.screen,
-          0,
-          Space.screen,
-          Space.lg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TypeToggle(
-              type: _type,
-              onChanged: _setType,
-              labels: (l10n.txExpense, l10n.txIncome, l10n.txTransfer),
-            ),
-            if (!_isEdit && !_isTransfer)
-              _FavouritesRow(
-                favourites: ref.watch(favouritesProvider(_type)).value ?? [],
-                onTap: (f) => unawaited(_logFavourite(f)),
-                onLongPress: (f) => unawaited(_removeFavourite(f)),
-              ),
-            const SizedBox(height: Space.xl),
-            // Each key press gives the amount a tiny settle, like a ledger
-            // figure being written; skipped when motion is reduced.
-            TweenAnimationBuilder<double>(
-              key: ValueKey(_input.text),
-              tween: Tween(begin: Motion.reduced(context) ? 1 : 1.035, end: 1),
-              duration: Motion.fast,
-              curve: Motion.curve,
-              builder: (context, s, child) =>
-                  Transform.scale(scale: s, child: child),
-              child: AmountText(
-                _input.value,
-                size: AmountSize.hero,
-                tone: switch (_type) {
-                  TransactionType.expense => AmountTone.neutral,
-                  TransactionType.income => AmountTone.income,
-                  TransactionType.transfer => AmountTone.transfer,
-                },
-                color: _input.isEmpty ? c.inkSubtle : null,
-              ),
-            ),
-            const SizedBox(height: Space.xl),
-            if (_isTransfer)
-              _TransferAccounts(
-                from: account,
-                to: toAccount,
-                fromLabel: l10n.txFrom,
-                toLabel: l10n.txTo,
-                onFrom: () => unawaited(_pickAccount()),
-                onTo: () => unawaited(_pickAccount(target: true)),
-                onSwap: _swapAccounts,
-              )
-            else
-              _CategoryStrip(
-                kind: kind,
-                categories: categories,
-                selectedId: _categoryId,
-                onSelected: (id) {
-                  unawaited(HapticFeedback.selectionClick());
-                  setState(() => _categoryId = id);
-                  unawaited(_suggestAccount());
-                },
-              ),
-            const SizedBox(height: Space.lg),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: Space.screen),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!_isEdit) ...[
-                    PillChip(
-                      icon: Icons.mic_rounded,
-                      label: l10n.voiceSpeak,
-                      onTap: () => unawaited(_voice()),
-                    ),
-                    const SizedBox(width: Space.sm),
-                  ],
-                  if (!_isTransfer) ...[
-                    PillChip(
-                      icon: account == null
-                          ? Icons.account_balance_wallet_outlined
-                          : AppIcons.of(account.icon),
-                      label: account?.name ?? l10n.txNoAccounts,
-                      onTap: () => unawaited(_pickAccount()),
-                    ),
-                    const SizedBox(width: Space.sm),
-                  ],
-                  PillChip(
-                    icon: Icons.calendar_today_rounded,
-                    label: _dateLabel(l10n),
-                    onTap: () => unawaited(_pickDate()),
+                  _TypeToggle(
+                    type: _type,
+                    onChanged: _setType,
+                    labels: (l10n.txExpense, l10n.txIncome, l10n.txTransfer),
                   ),
-                  const SizedBox(width: Space.sm),
-                  PillChip(
-                    icon: Icons.notes_rounded,
-                    label: l10n.txAddNote,
-                    selected: _showNote,
-                    onTap: () => setState(() => _showNote = !_showNote),
-                  ),
-                  if (!_isEdit) ...[
-                    const SizedBox(width: Space.sm),
-                    PillChip(
-                      icon: Icons.event_repeat_rounded,
-                      label: _repeat == null
-                          ? l10n.txRepeat
-                          : repeatLabel(l10n, _repeat!.frequency),
-                      selected: _repeat != null,
-                      onTap: () async {
-                        final choice = await showRepeatSheet(
-                          context,
-                          current: _repeat,
-                          type: _type,
-                        );
-                        if (mounted) setState(() => _repeat = choice);
+                  if (!_isEdit && !_isTransfer)
+                    _FavouritesRow(
+                      favourites:
+                          ref.watch(favouritesProvider(_type)).value ?? [],
+                      onTap: (f) => unawaited(_logFavourite(f)),
+                      onLongPress: (f) => unawaited(_removeFavourite(f)),
+                    ),
+                  const SizedBox(height: Space.xl),
+                  // Each key press gives the amount a tiny settle, like a ledger
+                  // figure being written; skipped when motion is reduced.
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey(_input.text),
+                    tween: Tween(
+                      begin: Motion.reduced(context) ? 1 : 1.035,
+                      end: 1,
+                    ),
+                    duration: Motion.fast,
+                    curve: Motion.curve,
+                    builder: (context, s, child) =>
+                        Transform.scale(scale: s, child: child),
+                    child: AmountText(
+                      _input.value,
+                      size: AmountSize.hero,
+                      tone: switch (_type) {
+                        TransactionType.expense => AmountTone.neutral,
+                        TransactionType.income => AmountTone.income,
+                        TransactionType.transfer => AmountTone.transfer,
                       },
+                      color: _input.isEmpty ? c.inkSubtle : null,
                     ),
-                  ],
-                  if (!_isEdit && !_isTransfer) ...[
-                    const SizedBox(width: Space.sm),
-                    PillChip(
-                      icon: _saveFavourite
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      label: l10n.favSaveAs,
-                      selected: _saveFavourite,
-                      onTap: () {
+                  ),
+                  const SizedBox(height: Space.xl),
+                  if (_isTransfer)
+                    _TransferAccounts(
+                      from: account,
+                      to: toAccount,
+                      fromLabel: l10n.txFrom,
+                      toLabel: l10n.txTo,
+                      onFrom: () => unawaited(_pickAccount()),
+                      onTo: () => unawaited(_pickAccount(target: true)),
+                      onSwap: _swapAccounts,
+                    )
+                  else
+                    _CategoryStrip(
+                      kind: kind,
+                      categories: categories,
+                      selectedId: _categoryId,
+                      onSelected: (id) {
                         unawaited(HapticFeedback.selectionClick());
-                        setState(() => _saveFavourite = !_saveFavourite);
+                        setState(() => _categoryId = id);
+                        unawaited(_suggestAccount());
                       },
                     ),
+                  const SizedBox(height: Space.lg),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (!_isEdit) ...[
+                          PillChip(
+                            icon: Icons.mic_rounded,
+                            label: l10n.voiceSpeak,
+                            onTap: () => unawaited(_voice()),
+                          ),
+                          const SizedBox(width: Space.sm),
+                        ],
+                        if (!_isTransfer) ...[
+                          PillChip(
+                            icon: account == null
+                                ? Icons.account_balance_wallet_outlined
+                                : AppIcons.of(account.icon),
+                            label: account?.name ?? l10n.txNoAccounts,
+                            onTap: () => unawaited(_pickAccount()),
+                          ),
+                          const SizedBox(width: Space.sm),
+                        ],
+                        PillChip(
+                          icon: Icons.calendar_today_rounded,
+                          label: _dateLabel(l10n),
+                          onTap: () => unawaited(_pickDate()),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        PillChip(
+                          icon: Icons.notes_rounded,
+                          label: l10n.txAddNote,
+                          selected: _showNote,
+                          onTap: () => setState(() {
+                            _showNote = !_showNote;
+                            _focusNote = _showNote;
+                          }),
+                        ),
+                        if (!_isEdit) ...[
+                          const SizedBox(width: Space.sm),
+                          PillChip(
+                            icon: Icons.event_repeat_rounded,
+                            label: _repeat == null
+                                ? l10n.txRepeat
+                                : repeatLabel(l10n, _repeat!.frequency),
+                            selected: _repeat != null,
+                            onTap: () async {
+                              final choice = await showRepeatSheet(
+                                context,
+                                current: _repeat,
+                                type: _type,
+                              );
+                              if (mounted) setState(() => _repeat = choice);
+                            },
+                          ),
+                        ],
+                        if (!_isEdit && !_isTransfer) ...[
+                          const SizedBox(width: Space.sm),
+                          PillChip(
+                            icon: _saveFavourite
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            label: l10n.favSaveAs,
+                            selected: _saveFavourite,
+                            onTap: () {
+                              unawaited(HapticFeedback.selectionClick());
+                              setState(() => _saveFavourite = !_saveFavourite);
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (_showNote) ...[
+                    const SizedBox(height: Space.md),
+                    TextField(
+                      controller: _note,
+                      autofocus: _focusNote,
+                      maxLength: 500,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        hintText: l10n.txNoteHint,
+                        counterText: '',
+                      ),
+                      style: AppType.body.copyWith(color: c.ink),
+                    ),
                   ],
+                  // Editing an expense: its receipts, and attaching one.
+                  if (_isEdit &&
+                      widget.existing!.type == TransactionType.expense) ...[
+                    const SizedBox(height: Space.sm),
+                    ExpenseReceipts(expense: widget.existing!),
+                  ],
+                  const SizedBox(height: Space.lg),
+                  Numpad(
+                    onKey: (k) => setState(() => _input = _input.press(k)),
+                    onBackspace: () =>
+                        setState(() => _input = _input.backspace()),
+                    onClear: () => setState(() => _input = _input.clear()),
+                  ),
                 ],
               ),
             ),
-            if (_showNote) ...[
-              const SizedBox(height: Space.md),
-              TextField(
-                controller: _note,
-                autofocus: !_isEdit,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: l10n.txNoteHint,
-                  counterText: '',
-                ),
-                style: AppType.body.copyWith(color: c.ink),
-              ),
-            ],
-            // Editing an expense: its receipts, and attaching one.
-            if (_isEdit &&
-                widget.existing!.type == TransactionType.expense) ...[
-              const SizedBox(height: Space.sm),
-              ExpenseReceipts(expense: widget.existing!),
-            ],
-            const SizedBox(height: Space.lg),
-            Numpad(
-              onKey: (k) => setState(() => _input = _input.press(k)),
-              onBackspace: () => setState(() => _input = _input.backspace()),
-              onClear: () => setState(() => _input = _input.clear()),
+          ),
+          // Outside the scroll view: Save is always in sight, on small
+          // phones and above the keyboard too.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.screen,
+              Space.xs,
+              Space.screen,
+              Space.lg,
             ),
-            const SizedBox(height: Space.xs),
-            PrimaryButton(
+            child: PrimaryButton(
               label: buttonLabel,
               icon: Icons.check_rounded,
               tone: ButtonTone.accent,
               onPressed: _canSave ? () => unawaited(_save()) : null,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -852,7 +899,7 @@ class _TransferAccounts extends StatelessWidget {
   }
 }
 
-class _CategoryStrip extends StatelessWidget {
+class _CategoryStrip extends StatefulWidget {
   const _CategoryStrip({
     required this.kind,
     required this.categories,
@@ -865,30 +912,81 @@ class _CategoryStrip extends StatelessWidget {
   final String? selectedId;
   final ValueChanged<String> onSelected;
 
+  @override
+  State<_CategoryStrip> createState() => _CategoryStripState();
+}
+
+class _CategoryStripState extends State<_CategoryStrip> {
   static const _cell = 76.0;
-  static const _height = 172.0;
+
+  /// Width of one scrolling column: whole columns, never a sliver.
+  double _column = _cell;
+  final _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(_CategoryStrip old) {
+    super.didUpdateWidget(old);
+    if (widget.selectedId != old.selectedId ||
+        widget.categories.length != old.categories.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showSelected());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls just enough to see the selected category, e.g. one picked
+  /// from the All sheet or understood from voice.
+  void _showSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final i = widget.categories.indexWhere((c) => c.id == widget.selectedId);
+    if (i < 0) return;
+    final p = _scroll.position;
+    final start = (i ~/ 2) * _column;
+    final double to;
+    if (start < p.pixels) {
+      to = start;
+    } else if (start + _column > p.pixels + p.viewportDimension) {
+      to = start + _column - p.viewportDimension;
+    } else {
+      return;
+    }
+    final target = to.clamp(p.minScrollExtent, p.maxScrollExtent);
+    if (Motion.reduced(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      unawaited(
+        _scroll.animateTo(target, duration: Motion.fast, curve: Motion.curve),
+      );
+    }
+  }
 
   Future<void> _openAll(BuildContext context) async {
     final id = await showAllCategoriesSheet(
       context,
-      kind: kind,
-      selectedId: selectedId,
+      kind: widget.kind,
+      selectedId: widget.selectedId,
     );
-    if (id != null) onSelected(id);
+    if (id != null) widget.onSelected(id);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tiles = <Widget>[
-      for (final cat in categories)
+    final categoryTiles = <Widget>[
+      for (final cat in widget.categories)
         _CategoryTile(
           label: cat.label(l10n),
           icon: AppIcons.of(cat.icon),
           color: PoyshikColors.categoryPalette[cat.colorIndex],
-          selected: cat.id == selectedId,
-          onTap: () => onSelected(cat.id),
+          selected: cat.id == widget.selectedId,
+          onTap: () => widget.onSelected(cat.id),
         ),
+    ];
+    final actionTiles = <Widget>[
       // Every category, searchable, with show/hide switches: for when the
       // one you want is off-screen or hidden.
       _CategoryTile(
@@ -906,12 +1004,18 @@ class _CategoryStrip extends StatelessWidget {
         color: context.colors.inkMuted,
         selected: false,
         dashed: true,
-        onTap: () => unawaited(showCategoryFormSheet(context, kind: kind)),
+        onTap: () =>
+            unawaited(showCategoryFormSheet(context, kind: widget.kind)),
       ),
     ];
+    final tiles = [...categoryTiles, ...actionTiles];
+    // Two rows of an icon and up to two lines of name, at any text size.
+    final line = MediaQuery.textScalerOf(context)
+        .scale(AppType.caption.fontSize! * (AppType.caption.height ?? 1.4));
+    final rowHeight = 56 + Space.xs + line * 2 + 2;
 
     return SizedBox(
-      height: _height,
+      height: rowHeight * 2 + Space.sm,
       child: LayoutBuilder(
         builder: (context, box) {
           final perRow = (box.maxWidth / _cell).floor().clamp(1, 99);
@@ -934,15 +1038,37 @@ class _CategoryStrip extends StatelessWidget {
               ],
             );
           }
-          return GridView.builder(
-            scrollDirection: Axis.horizontal,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisExtent: _cell,
-              crossAxisSpacing: Space.sm,
-            ),
-            itemCount: tiles.length,
-            itemBuilder: (context, i) => tiles[i],
+          // All and New stay put on the right while the categories scroll,
+          // so a way to find any category is always in sight.
+          final gridWidth = box.maxWidth - _cell - Space.sm;
+          _column = gridWidth / (gridWidth / 70).floor().clamp(1, 99);
+          return Row(
+            children: [
+              Expanded(
+                child: GridView.builder(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisExtent: _column,
+                    crossAxisSpacing: Space.sm,
+                  ),
+                  itemCount: categoryTiles.length,
+                  itemBuilder: (context, i) => categoryTiles[i],
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              SizedBox(
+                width: _cell,
+                child: Column(
+                  children: [
+                    Expanded(child: actionTiles[0]),
+                    const SizedBox(height: Space.sm),
+                    Expanded(child: actionTiles[1]),
+                  ],
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -999,11 +1125,8 @@ class _CategoryTile extends StatelessWidget {
                 : CategoryIcon(icon: icon, color: color, size: 48),
           ),
           const SizedBox(height: Space.xs),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.caption.copyWith(
+          _name(
+            AppType.caption.copyWith(
               color: selected ? c.ink : c.inkMuted,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
@@ -1012,6 +1135,21 @@ class _CategoryTile extends StatelessWidget {
       ),
     );
   }
+
+  /// Several words wrap onto a second line; a single long word
+  /// ("Entertainment") shrinks slightly instead of being cut off.
+  Widget _name(TextStyle style) => label.trim().contains(' ')
+      ? Text(
+          label,
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        )
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, style: style),
+        );
 }
 
 class _AccountPicker extends ConsumerWidget {

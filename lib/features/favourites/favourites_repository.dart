@@ -45,15 +45,16 @@ class FavouritesRepository {
   }
 
   /// Saves an expense or income draft as a favourite (date not kept).
-  Future<void> addFrom(TransactionDraft d) async {
+  /// Returns its id.
+  Future<String> addFrom(TransactionDraft d) async {
     assert(d.type != TransactionType.transfer && d.categoryId != null);
     final last = await (_db.selectOnly(
       _db.quickTemplates,
     )..addColumns([_db.quickTemplates.sortOrder.max()])).getSingle();
     final note = d.note?.trim();
-    await _db
+    final row = await _db
         .into(_db.quickTemplates)
-        .insert(
+        .insertReturning(
           QuickTemplatesCompanion.insert(
             type: d.type,
             amount: d.amount.minor,
@@ -64,6 +65,7 @@ class FavouritesRepository {
             ),
           ),
         );
+    return row.id;
   }
 
   /// True when a favourite with the same type, amount, category and note

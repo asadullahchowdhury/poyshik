@@ -4,6 +4,11 @@
          restore scheduled ones after a reboot or app update. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Reminders at the time the user picked: without these Android may
+         hold them back for up to an hour. The first is for Android 12, the
+         second for 13 and later (granted on install, no prompt). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- Voice entry: speech is turned into text by the phone's recognizer. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Check for updates (Settings → About): asks GitHub for the latest

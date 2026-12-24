@@ -57,7 +57,7 @@ abstract final class AppTheme {
         titleTextStyle: AppType.displayMedium.copyWith(color: c.ink),
         toolbarHeight: 64,
         titleSpacing: Space.screen,
-        systemOverlayStyle: _overlay(brightness, c),
+        systemOverlayStyle: systemBars(brightness, c),
       ),
       // Shared-axis style "fade forwards" on Android: calm, quick, modern.
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -207,7 +207,8 @@ abstract final class AppTheme {
 }
 
 /// Transparent system bars with icons that contrast the theme.
-SystemUiOverlayStyle _overlay(Brightness brightness, PoyshikColors c) {
+/// Status and navigation bar colours that match the app.
+SystemUiOverlayStyle systemBars(Brightness brightness, PoyshikColors c) {
   final isLight = brightness == Brightness.light;
   final icons = isLight ? Brightness.dark : Brightness.light;
   return SystemUiOverlayStyle(

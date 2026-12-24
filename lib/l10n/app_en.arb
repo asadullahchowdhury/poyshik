@@ -267,7 +267,7 @@
       }
     }
   },
-  "settingsPrivacy": "Your data stays on this phone. No account, no cloud, no tracking.",
+  "settingsPrivacy": "Your data stays on this phone unless you back it up. No Poyshik account, no tracking.",
   "budgetTitle": "Monthly budget",
   "budgetHelp": "How much you want to spend each month in total. Poyshik turns it into a daily amount you can safely spend.",
   "budgetAmount": "Budget per month",
@@ -904,9 +904,9 @@
   "categoryDeleteAlso": "Repeating entries and favourites that use it move there too, and its monthly limit is removed.",
   "categoryDeleteFinal": "This can't be undone.",
   "reminderTest": "Test reminders",
-  "reminderTestSent": "Sent one now and one in 2 minutes. Close Poyshik and wait: if the second doesn't arrive, your phone is stopping reminders while Poyshik is closed.",
+  "reminderTestSent": "Sent one now; another comes in 2 to 5 minutes. Close Poyshik and wait: if the second doesn't arrive, your phone is stopping reminders while Poyshik is closed.",
   "notifTestNowTitle": "Notifications work",
-  "notifTestNowBody": "Now close Poyshik. Another one comes in 2 minutes.",
+  "notifTestNowBody": "Now close Poyshik. Another one comes in 2 to 5 minutes.",
   "notifTestLaterTitle": "Reminders work",
   "notifTestLaterBody": "This arrived while Poyshik was closed, so your reminders will too.",
   "reminderOff": "Notifications are turned off for Poyshik in your phone's settings, so no reminder can appear.",

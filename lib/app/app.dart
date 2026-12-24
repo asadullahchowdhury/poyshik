@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,10 +33,15 @@ class PoyshikApp extends ConsumerWidget {
         Intl.defaultLocale = locale.toLanguageTag();
         MoneyFormat.bengaliDigits = locale.languageCode == 'bn';
         AppType.bangla = locale.languageCode == 'bn';
-        return AppIntro(
-          child: KeyedSubtree(
-            key: ValueKey('${currency.code}-${locale.languageCode}'),
-            child: child!,
+        // Screens without an app bar (Home, setup, the intro) would keep
+        // the phone's default bars; app bars still set their own.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: systemBars(Theme.of(context).brightness, context.colors),
+          child: AppIntro(
+            child: KeyedSubtree(
+              key: ValueKey('${currency.code}-${locale.languageCode}'),
+              child: child!,
+            ),
           ),
         );
       },

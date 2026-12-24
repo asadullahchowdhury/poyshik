@@ -32,6 +32,7 @@ class Numpad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final delete = MaterialLocalizations.of(context).deleteButtonTooltip;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -42,7 +43,7 @@ class Numpad extends StatelessWidget {
               children: [
                 for (var i = 0; i < row.length; i++) ...[
                   if (i > 0) const SizedBox(width: Space.sm),
-                  Expanded(child: _key(row[i])),
+                  Expanded(child: _key(row[i], delete)),
                 ],
               ],
             ),
@@ -51,12 +52,16 @@ class Numpad extends StatelessWidget {
     );
   }
 
-  Widget _key(String key) {
+  Widget _key(String key, String deleteLabel) {
     if (key == '⌫') {
       return _NumpadKey(
         onTap: onBackspace,
         onLongPress: onClear,
-        child: const Icon(Icons.backspace_outlined, size: 22),
+        child: Icon(
+          Icons.backspace_outlined,
+          size: 22,
+          semanticLabel: deleteLabel,
+        ),
       );
     }
     return _NumpadKey(

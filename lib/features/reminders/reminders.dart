@@ -139,17 +139,27 @@ class ReminderService {
     ),
   );
 
+  /// On time where the phone allows it. Otherwise Android may deliver up
+  /// to an hour late, which still beats no reminder.
+  Future<AndroidScheduleMode> _mode() async {
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
+    return exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
   Future<void> _at(
     int id,
     DateTime when,
     String title,
     String body,
     NotificationDetails details,
+    AndroidScheduleMode mode,
   ) => _plugin.zonedSchedule(
     id: id,
     scheduledDate: tz.TZDateTime.from(when, tz.local),
     notificationDetails: details,
-    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    androidScheduleMode: mode,
     title: title,
     body: body,
   );
@@ -178,6 +188,7 @@ class ReminderService {
       later.title,
       later.body,
       details,
+      await _mode(),
     );
     return true;
   }
@@ -205,6 +216,7 @@ class ReminderService {
     try {
       await _cancelReminders();
       final details = _details(texts.channel);
+      final mode = await _mode();
       final daily = settings.daily;
       if (daily != null) {
         for (var d = 0; d < _daysAhead; d++) {
@@ -223,6 +235,7 @@ class ReminderService {
             texts.dailyTitle,
             texts.dailyBody,
             details,
+            mode,
           );
         }
       }
@@ -236,7 +249,7 @@ class ReminderService {
             when = now.add(const Duration(minutes: 1));
           }
           if (!when.isAfter(now)) continue;
-          await _at(_billIdBase + i++, when, b.title, b.body, details);
+          await _at(_billIdBase + i++, when, b.title, b.body, details, mode);
           if (i >= 50) break;
         }
       }
